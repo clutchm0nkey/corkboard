@@ -6,6 +6,7 @@ use corkboard::{
     place::{Mode, Placement, Rect},
     store::{write_whole, Loaded, Res, Store},
     tray::{self, Action},
+    update::{self, Updater},
 };
 use serde_json::{json, Value};
 use std::{
@@ -44,12 +45,15 @@ enum Msg {
     /// Another window came to the front.
     Front,
     Page(String),
+    /// A new version is in place.
+    Update,
 }
 
 struct App {
     dir: PathBuf,
     store: Mutex<Store>,
     place: Mutex<Placement>,
+    updater: Arc<Updater>,
 }
 
 type Reply = Response<Cow<'static, [u8]>>;
@@ -61,7 +65,8 @@ fn reply(status: u16, kind: &str, body: impl Into<Cow<'static, [u8]>>) -> Reply 
 impl App {
     fn window(&self) -> Value {
         let (screens, place) = (os::monitors(), self.place.lock().unwrap().clone());
-        json!({ "at": place.on(&screens), "on": corkboard::place::find(&place.monitor, &screens).map(|m| &m.name), "mode": place.mode, "screens": screens, "startup": os::starts_with_windows() })
+        json!({ "at": place.on(&screens), "on": corkboard::place::find(&place.monitor, &screens).map(|m| &m.name), "mode": place.mode, "screens": screens, "startup": os::starts_with_windows(),
+            "version": update::VERSION, "auto": self.updater.auto(), "ready": self.updater.ready(), "news": self.updater.news() })
     }
 
     fn set_place(&self, p: Placement) {
@@ -86,6 +91,9 @@ impl App {
             }
             "window" => Ok(self.window()),
             "startup" => os::start_with_windows(body == b"true").map(|()| self.window()),
+            "auto" => self.updater.set_auto(body == b"true").map(|()| self.window()),
+            "seen" => self.updater.seen().map(|()| self.window()),
+            "check" => self.updater.check().map(|_| self.window()),
             _ => Err("No such thing".into()),
         }
     }
@@ -113,6 +121,7 @@ impl App {
 }
 
 fn main() {
+    update::arrive();
     let dir = os::data_dir();
     let quit = std::env::args().any(|a| a == "--quit");
     if quit {
@@ -138,12 +147,16 @@ fn main() {
         let _ = os::start_with_windows(true);
     }
     let first = place.is_none();
-    let app = Arc::new(App { dir: dir.clone(), store: Mutex::new(store), place: Mutex::new(place.clone().unwrap_or_default()) });
+    let event_loop = EventLoopBuilder::<Msg>::with_user_event().build();
+    let proxy = Mutex::new(event_loop.create_proxy());
+    let updater = Arc::new(Updater::new(&dir, move || {
+        let _ = proxy.lock().unwrap().send_event(Msg::Update);
+    }));
+    updater.settled(!first);
+    let app = Arc::new(App { dir: dir.clone(), store: Mutex::new(store), place: Mutex::new(place.unwrap_or_default()), updater: updater.clone() });
     if first {
         app.set_place(Placement::default());
     }
-
-    let event_loop = EventLoopBuilder::<Msg>::with_user_event().build();
     let window = WindowBuilder::new()
         .with_title("Corkboard")
         .with_decorations(false)
@@ -202,9 +215,12 @@ fn main() {
         }
     };
 
+    update::watch(updater);
+
     // After a switch Windows takes a moment to put every window in its place.
     let mut settling: Option<Instant> = None;
     let mut closing: Option<Instant> = None;
+    let mut again = false;
     event_loop.run(move |event, _, flow| {
         let _ = (&lock, &window, &context);
         let now = Instant::now();
@@ -232,11 +248,19 @@ fn main() {
                 let _ = webview.focus();
                 let _ = webview.evaluate_script(&format!("window.onTray?.('{a:?}')"));
             }
+            Event::UserEvent(Msg::Update) => {
+                let _ = webview.evaluate_script("window.onUpdate?.()");
+            }
             Event::UserEvent(Msg::Page(m)) => {
                 let m: Value = serde_json::from_str(&m).unwrap_or_default();
                 let screens = os::monitors();
                 match m["do"].as_str() {
                     Some("quit") => closing = Some(now),
+                    // The page has saved what it had.
+                    Some("restart") => {
+                        again = true;
+                        closing = Some(now);
+                    }
                     Some("place") => {
                         let mode = serde_json::from_value::<Mode>(m["mode"].clone()).unwrap_or_default();
                         app.set_place(Placement { monitor: m["screen"].as_str().unwrap_or("").into(), mode, rect: Rect::default() });
@@ -258,6 +282,9 @@ fn main() {
         *flow = match (closing, settling) {
             (Some(t), _) if t <= Instant::now() => {
                 tray::stop();
+                if std::mem::take(&mut again) {
+                    update::restart();
+                }
                 ControlFlow::Exit
             }
             (Some(t), _) => ControlFlow::WaitUntil(t),

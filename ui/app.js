@@ -64,7 +64,8 @@ function step(from, to) {
   if (sel && !get(sel) && !isString(sel)) sel = null;
   render(); save(); if (panel === 'settings') openPanel('settings');
 }
-window.onClosing = async () => { endEdit(); await flush(); native({ do: 'quit' }); };
+const leave = async how => { endEdit(); await flush(); native({ do: how }); };
+window.onClosing = () => leave('quit');
 
 // ---- geometry ----
 const rad = r => r * Math.PI / 180;
@@ -549,8 +550,8 @@ addEventListener('keydown', e => {
 let panel = null;
 function closePanel() { panel = null; $('#panel').hidden = true; for (const b of $('#bar').children) b.hasAttribute('aria-expanded') && b.setAttribute('aria-expanded', 'false'); }
 function openPanel(name) {
-  closePanel(); panel = name; $(`[data-do=${name}]`).setAttribute('aria-expanded', 'true');
-  $('#panel').replaceChildren(...(name === 'stickers' ? stickersPanel() : settingsPanel())); $('#panel').hidden = false;
+  closePanel(); panel = name; $(`[data-do=${name}]`)?.setAttribute('aria-expanded', 'true');
+  $('#panel').replaceChildren(...{ stickers: stickersPanel, settings: settingsPanel, news: newsPanel }[name]()); $('#panel').hidden = false;
 }
 function stickersPanel() {
   const place = (kind, more, w, h) => { closePanel(); const p = middle(); add({ type: 'sticker', kind, x: p.x, y: p.y, w, h, r: 0, ...more }); };
@@ -574,6 +575,7 @@ function settingsPanel() {
     if (s.length > 1) out.push(el('div', { class: 'screens' }, ...s.map((m, n) => el('button', { textContent: m.main ? 'Main' : n + 1, 'aria-label': `Screen ${n + 1}`, 'aria-pressed': String(m.name === win.on), style: `left:${(m.work.x - x0) * k}px;top:${(m.work.y - y0) * k}px;width:${m.work.w * k - 4}px;height:${m.work.h * k - 4}px`, onclick: () => native({ do: 'place', screen: m.name, mode: win.mode === 'icons' ? 'icons' : 'fill' }) }))));
     out.push(seg([['fill', 'Whole screen'], ['icons', 'Leave room for icons'], ['custom', 'Move or resize']], win.mode, k => k === 'custom' ? arrange(true) : native({ do: 'place', screen: win.on, mode: k })));
     out.push(el('label', { class: 'row' }, el('input', { type: 'checkbox', checked: win.startup, onchange: async e => { try { win = await api('startup', String(e.target.checked)); } catch (x) { toast(x.message); } } }), 'Open when my PC turns on'));
+    out.push(el('label', { class: 'row' }, el('input', { type: 'checkbox', checked: win.auto, onchange: async e => { try { win = await api('auto', String(e.target.checked)); } catch (x) { toast(x.message); } } }), 'Install new versions automatically'), versionRow());
   }
   out.push(el('p', { textContent: 'Everything on the board is saved automatically.' }));
   return out;
@@ -616,10 +618,34 @@ $('#arrange').addEventListener('pointerdown', e => {
 
 // ---- messages, and keeping out of the way ----
 let toastIs = '', toastTimer = 0;
-function toast(text, button, kind = '') {
+const STAY = ['save', 'update', 'news'];
+/** `buttons` is one or more of [text, what it does]. */
+function toast(text, buttons, kind = '') {
   clearTimeout(toastTimer); toastIs = text ? kind : ''; const t = $('#toast'); t.hidden = !text; if (!text) return;
-  t.replaceChildren(text, ...(button ? [el('button', { textContent: button[0], onclick: () => { toast(); button[1](); } })] : []));
-  if (kind !== 'save') toastTimer = setTimeout(toast, kind === 'busy' ? 60000 : 7000);
+  const all = !buttons ? [] : Array.isArray(buttons[0]) ? buttons : [buttons];
+  t.replaceChildren(text, ...all.map(([label, fn]) => el('button', { textContent: label, onclick: () => { toast(); fn(); } })));
+  if (!STAY.includes(kind)) toastTimer = setTimeout(toast, kind === 'busy' ? 60000 : 7000);
+}
+// ---- new versions ----
+window.onUpdate = async () => {
+  win = await api('window');
+  toast(`Corkboard ${win.ready} is ready.`, [['Restart now', () => leave('restart')], ['Later', () => {}]], 'update');
+  if (panel === 'settings') openPanel('settings');
+};
+function showNews() {
+  const seen = () => api('seen').then(w => { win = w; }, () => {});
+  toast(`Corkboard has been updated to ${win.version}.`, [["What's new", () => { endEdit(); select(null); openPanel('news'); seen(); }], ['Close', seen]], 'news');
+}
+const newsPanel = () => [el('h2', { textContent: `New in ${win.version}` }), el('ul', {}, ...win.news.map(n => el('li', { textContent: n })))];
+function versionRow() {
+  const state = el('span', { textContent: win.ready ? `Corkboard ${win.ready} is ready` : `Corkboard ${win.version}` });
+  const b = win.ready ? el('button', { class: 'plain', id: 'restart', textContent: 'Restart now', onclick: () => leave('restart') })
+    : el('button', { class: 'plain', id: 'check', textContent: 'Check for updates', onclick: async () => {
+      b.disabled = true; state.textContent = 'Checking…';
+      try { win = await api('check'); if (!win.ready) state.textContent = `Corkboard ${win.version} is the latest`; } catch (e) { state.textContent = e.message; }
+      b.disabled = false;
+    } });
+  return el('div', { class: 'row', id: 'version' }, state, b);
 }
 function hint(text) { $('#hint').hidden = !text; $('#hint').textContent = text; }
 let idle = 0;
@@ -643,3 +669,4 @@ rescale(); render(); wake();
 if (!got.board) save();
 if (got.backup) toast('The last save was damaged, so this is the board from a little earlier.');
 win = await api('window');
+if (win.ready) window.onUpdate(); else if (win.news.length) showNews();

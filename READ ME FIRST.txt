@@ -28,8 +28,12 @@ USING IT
   To see the board, press Windows+D, or click its icon by the clock to bring it forward.
   Everything is saved automatically.
 
-UPDATING
-  Start the new Corkboard.exe. It replaces the old one and keeps your board.
+UPDATES
+  Corkboard looks for new versions on GitHub and installs them by itself. Nothing about you or
+  your board is sent. When one is ready it asks whether to restart now. Later means the next
+  time it starts. You can turn this off, or check yourself, under Board.
+  If you have version 0.1.0, start the new Corkboard.exe once. It replaces the old one and
+  keeps your board.
 
 REMOVING IT
   1. Press Board and untick "Open when my PC turns on".

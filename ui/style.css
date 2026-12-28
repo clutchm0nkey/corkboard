@@ -42,12 +42,20 @@ body.drop #look { outline: 4px dashed var(--pin); outline-offset: -12px; }
   clip-path: polygon(0 0, 4px 10%, 0 20%, 4px 30%, 0 40%, 4px 50%, 0 60%, 4px 70%, 0 80%, 4px 90%, 0 100%, 100% 100%, calc(100% - 4px) 90%, 100% 80%, calc(100% - 4px) 70%, 100% 60%, calc(100% - 4px) 50%, 100% 40%, calc(100% - 4px) 30%, 100% 20%, calc(100% - 4px) 10%, 100% 0); }
 
 #strings { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-#strings path { fill: none; stroke-linecap: round; }
+#strings > g > path { fill: none; stroke-linecap: round; }
 #strings .hit { stroke: transparent; stroke-width: 16; pointer-events: stroke; cursor: pointer; }
 #strings .cord { filter: drop-shadow(1px 4px 2px #0006); }
+#strings .lit .cord { filter: none; }
+#strings .bulbs { pointer-events: none; }
+/* In a few steps: a smooth fade would have the whole board drawn sixty times a second. */
+#strings .bulbs g, #strings .bulbs .halo-of { transition: opacity .4s steps(4); }
+#strings[data-beat="0"] .moving .t0, #strings[data-beat="1"] .moving .t1, #strings[data-beat="2"] .moving .t2 { opacity: .75; }
+#strings[data-beat="0"] .moving .t0 .halo-of, #strings[data-beat="1"] .moving .t1 .halo-of, #strings[data-beat="2"] .moving .t2 .halo-of { opacity: .1; }
+#glows { position: absolute; }
 #strings .on .halo { stroke: #fffb; }
 #strings .halo { stroke: none; }
 body.stringing #strings .hit { pointer-events: none; }
+body.stringing #edges, body.stringing #grip { display: none; }
 body.stringing .item, body.stringing { cursor: crosshair; }
 
 #sel { position: absolute; left: 0; top: 0; pointer-events: none; outline: 1.5px solid #fff; box-shadow: 0 0 0 2.5px #232a31b0; }
@@ -118,6 +126,12 @@ body.pulling, body.pulling .item { cursor: grabbing; }
 #edges [data-h=n], #edges [data-h=s] { left: 0; right: 0; height: 6px; cursor: ns-resize; } #edges [data-h=e], #edges [data-h=w] { top: 0; bottom: 0; width: 6px; cursor: ew-resize; }
 #edges [data-h=n], #edges [data-h^=n] { top: 0; } #edges [data-h^=s] { bottom: 0; } #edges [data-h$=w] { left: 0; } #edges [data-h$=e] { right: 0; }
 #edges :nth-child(n+5) { width: 14px; height: 14px; } #edges [data-h=nw], #edges [data-h=se] { cursor: nwse-resize; } #edges [data-h=ne], #edges [data-h=sw] { cursor: nesw-resize; }
+#kinds { left: 50%; bottom: 74px; transform: translateX(-50%); display: flex; gap: 3px; padding: 5px; white-space: nowrap; }
+#kinds button { padding: 7px 12px; display: grid; gap: 6px; justify-items: center; } #kinds [aria-pressed=true] { background: var(--text); color: var(--ink); }
+.kind { display: block; width: 72px; height: 5px; border-radius: 3px; background: #c9302c; }
+.kind.rgb { background: linear-gradient(90deg, #ff2d55, #ffb300, #3dff6e, #22d3ff, #7a5cff, #ff2df0); box-shadow: 0 0 8px #7a5cffc0; }
+.kind.lights { height: 9px; margin: -2px 0; background: radial-gradient(circle, var(--b) 0 3.5px, transparent 4px) 0 0 / 18px 9px; background: radial-gradient(circle at 9px, #ff4136 3.5px, transparent 4.5px), radial-gradient(circle at 27px, #2ecc50 3.5px, transparent 4.5px), radial-gradient(circle at 45px, #2f8bff 3.5px, transparent 4.5px), radial-gradient(circle at 63px, #ffc21a 3.5px, transparent 4.5px), linear-gradient(#1f6a45 0 0) center / 100% 1.5px no-repeat; }
+.kind.warm { height: 9px; margin: -2px 0; background: radial-gradient(circle, #fff3c9 1.5px, #ffc55a 2.5px, #ffb34070 3.5px, transparent 5px) 0 0 / 12px 9px, linear-gradient(#a57a45 0 0) center / 100% 1px no-repeat; }
 #hint { left: 50%; top: 18px; transform: translateX(-50%); padding: 9px 14px; }
 #toast { left: 50%; top: 18px; transform: translateX(-50%); padding: 9px 14px; z-index: 13; } #toast button { margin-left: 12px; font-weight: 600; color: #ffd45e; padding: 2px 6px; }
 #arrange { position: fixed; inset: 0; z-index: 20; border: 3px dashed #fff; outline: 3px solid var(--ink); outline-offset: -6px; background: #232a3199; display: grid; place-items: center; cursor: move; text-align: center; font-size: 16px; }
@@ -127,3 +141,5 @@ body.pulling, body.pulling .item { cursor: grabbing; }
 #arrange .n, #arrange .nw, #arrange .ne { top: 0; } #arrange .s, #arrange .sw, #arrange .se { bottom: 0; } #arrange .w, #arrange .nw, #arrange .sw { left: 0; } #arrange .e, #arrange .ne, #arrange .se { right: 0; }
 #arrange .nw, #arrange .ne, #arrange .sw, #arrange .se { width: 26px; height: 26px; } #arrange .nw, #arrange .se { cursor: nwse-resize; } #arrange .ne, #arrange .sw { cursor: nesw-resize; }
 @media (prefers-reduced-motion: reduce) { .chrome { transition: none; } }
+#ctx .which { white-space: nowrap; } .list .kind { width: 60px; margin: 0; flex: none; } .list button:has(.kind) { display: flex; align-items: center; gap: 12px; }
+.kind.plain { padding: 0; box-shadow: none; }

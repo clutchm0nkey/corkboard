@@ -84,6 +84,7 @@ impl App {
             }),
             "save" => store().save(body).map(|()| json!({})),
             "picture" => store().add_picture(body).map(|n| json!({ "name": n })),
+            "covered" => Ok(json!(corkboard::layer::covered())),
             "window" => Ok(self.window()),
             "startup" => os::start_with_windows(body == b"true").map(|()| self.window()),
             "auto" => self.updater.set_auto(body == b"true").map(|()| self.window()),

@@ -13,7 +13,8 @@ node tests/board.mjs target/debug/corkboard.exe target/ui >$L/board.log 2>&1 & c
 node tests/update.mjs target/debug/corkboard.exe target/ui >$L/update.log 2>&1 & d=$!
 node tests/more.mjs target/debug/corkboard.exe target/ui >$L/more.log 2>&1 & e=$!
 node tests/scroll.mjs target/debug/corkboard.exe target/ui >$L/scroll.log 2>&1 & g=$!
+node tests/lights.mjs target/debug/corkboard.exe target/ui >$L/lights.log 2>&1 & h=$!
 fail=0
-for p in $a $b $c $d $e $g; do wait $p || fail=1; done
-for f in unit notes board update more scroll; do echo "== $f"; grep -vE '^$|^running|^ok ' $L/$f.log | tail -40; done
+for p in $a $b $c $d $e $g $h; do wait $p || fail=1; done
+for f in unit notes board update more scroll lights; do echo "== $f"; grep -vE '^$|^running|^ok ' $L/$f.log | tail -40; done
 exit $fail

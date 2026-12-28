@@ -32,8 +32,9 @@ itself. Your board stays on your own PC, with no account, no advertising and no 
 | 📌 **On your desktop** | Sits behind all your apps. Press Windows+D to see it, or click its icon by the clock |
 | 🖼️ **Pictures** | Drag them in from a folder or a web page, or paste them. Nearly every kind works, from iPhone photos and camera RAW to Photoshop. Move, resize, turn, crop and frame them |
 | 📝 **Sticky notes** | Fonts, sizes and colours, bold, italic, underline and strike through, with coloured paper and borders |
-| 🧷 **Pins and stickers** | Pins, paper clips, tape, arrows, stars and 60 emoji. They move with whatever you stick them on |
-| 🧵 **String** | Tie things together, or run it anywhere on the board. It follows when you move what it's tied to |
+| 🌷 **Decorations** | Pins and clips of every sort, flowers, bows, ribbons, bunting, tape, stickers and 60 emoji. They move with whatever you stick them on |
+| 🧵 **String** | Tie anything to anything, or run it across the bare board. It follows when you move what it's tied to |
+| 🎄 **Lights** | String that glows like an RGB keyboard, twinkling Christmas lights, or soft warm ones |
 | 🎨 **Your own look** | Cork in any colour, a plain colour or your own picture, as solid or see-through as you like, with a border in wood or plain colour |
 | 🖥️ **Your own size** | Fill a screen, leave room for your desktop icons, or pull the edges to any size you want |
 | ↔️ **Room to grow** | Long notes and big collages can run past the window, down or sideways. Just scroll |
@@ -42,7 +43,9 @@ itself. Your board stays on your own PC, with no account, no advertising and no 
 
 <div align="center">
 <img src="docs/note.png" width="410" alt="Writing on a sticky note, with the text colours open">
-<img src="docs/stickers.png" width="410" alt="Choosing from the pins, stickers and emoji">
+<img src="docs/stickers.png" width="410" alt="Choosing from the pins, flowers, ribbons and stickers">
+<br>
+<img src="docs/lights.png" width="828" alt="A dark board hung with Christmas lights, warm lights and glowing string, with flowers and ribbons">
 <br>
 <img src="docs/mystery.png" width="828" alt="A dark blue board laid out like a detective's: who took the last biscuit?">
 </div>

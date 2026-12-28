@@ -20,9 +20,12 @@ USING IT
   - Notes: double-click the board, or use Note. Click a note to write on it; drag to move it.
   - Move the mouse over the board to see its buttons. Click anything to change it.
   - Corners resize. The red dot turns. The edges of a picture crop it.
-  - Pins and stickers move along with whatever you put them on.
-  - String: press String, then click where it starts and ends: on a picture, a note, a pin or
-    the board itself. Click a string to drag its ends.
+  - Decorations: pins, flowers, ribbons, stickers and emoji. They move along with whatever you
+    put them on.
+  - String: press String, choose a kind (plain, RGB glow, Christmas lights or warm lights), then
+    click where it starts and ends: anywhere on the board, or on a picture, a note, a pin or
+    another string. Click a string to change it or drag its ends. "Moving" turns the movement
+    of its lights on or off.
   - Delete removes what's selected. Ctrl+Z undoes. Ctrl+D makes a copy.
   - The board can be larger than its window. Scroll with the mouse wheel (hold Shift to go
     sideways), or drag an empty part of the board. Drag something to the edge for more room.

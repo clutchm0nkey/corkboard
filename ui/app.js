@@ -1,4 +1,4 @@
-import { DRAWN, EMOJI } from '/stickers.js';
+import { DRAWN, EMOJI, GROUPS } from '/stickers.js';
 
 const $ = q => document.querySelector(q);
 const el = (tag, props = {}, ...kids) => {
@@ -83,8 +83,17 @@ const spot = (i, u, v) => { const [dx, dy] = turn((u - .5) * i.w, (v - .5) * i.h
 const share = (i, x, y) => { const [dx, dy] = turn(x - i.x, y - i.y, -i.r); return [dx / i.w + .5, dy / i.h + .5]; };
 const holds = (i, x, y) => share(i, x, y).every(k => k >= 0 && k <= 1);
 const riders = i => { const out = [], look = p => board.items.forEach(k => { if (k.on === p && !out.includes(k)) { out.push(k); look(k.id); } }); look(i.id); return out; };
-/** Where a string's end is: tied to an item, or put on the board itself. */
-const tip = e => { if (!e.id) return [e.x, e.y]; const i = get(e.id); return i && spot(i, e.u, e.v); };
+/** Where a string's end is: tied to an item, tied somewhere along another string, or put on the board itself. */
+const tip = (e, by = []) => {
+  if (!e.id) return [e.x, e.y];
+  const i = get(e.id); if (i) return spot(i, e.u, e.v);
+  // `by` stops a damaged board, with strings tied round in a ring, from going on for ever.
+  const s = !by.includes(e.id) && isString(e.id), a = s && tip(s.a, [...by, s.id]), b = a && tip(s.b, [...by, s.id]);
+  return b ? along(a, b, s.slack, e.t) : undefined;
+};
+/** The point a share `t` along a string, and the middle that it's pulled down to. */
+const sag = (a, b, slack) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + Math.hypot(b[0] - a[0], b[1] - a[1]) * slack];
+const along = (a, b, slack, t) => { const c = sag(a, b, slack), k = 1 - t; return [0, 1].map(n => k * k * a[n] + 2 * k * t * c[n] + t * t * b[n]); };
 const loose = () => board.strings.flatMap(s => [s.a, s.b]).filter(e => !e.id);
 const FARTHEST = 30000, MARGIN = 110;
 /** Room made while something is being dragged past the edge. */
@@ -186,26 +195,71 @@ function paint(i) {
   return n;
 }
 const SVG = 'http://www.w3.org/2000/svg';
-const curve = (a, b, slack) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2 + d * slack; return `M${a[0]} ${a[1]}Q${cx} ${cy} ${b[0]} ${b[1]}`; };
+const curve = (a, b, slack) => `M${a[0]} ${a[1]}Q${sag(a, b, slack).join(' ')} ${b[0]} ${b[1]}`;
+const KINDS = { plain: 'String', rgb: 'RGB glow', lights: 'Christmas lights', warm: 'Warm lights' };
+const RAINBOW = ['#ff2d55', '#ff8a00', '#ffe600', '#3dff6e', '#22d3ff', '#5b6cff', '#c43dff', '#ff2d55'], WAVE = 420;
+const BULBS = ['#ff4136', '#2ecc50', '#2f8bff', '#ffc21a', '#ff5fc4'], WARM = '#ffc860';
+$('#glows').innerHTML = [...BULBS, WARM].map((c, k) => `<radialGradient id="glow${k}"><stop offset="0" stop-color="${c}" stop-opacity=".85"/><stop offset=".35" stop-color="${c}" stop-opacity=".4"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join('');
+const svgEl = (tag, cls) => { const n = document.createElementNS(SVG, tag); if (cls) n.setAttribute('class', cls); return n; };
+const attrs = (n, o) => { for (const [k, v] of Object.entries(o)) n.setAttribute(k, v); };
 function cord(key, a, b, s) {
   let g = lines.get(key);
   if (!g) {
-    g = document.createElementNS(SVG, 'g'); g.dataset.id = key;
-    for (const c of ['halo', 'cord', 'twist', 'hit']) { const p = document.createElementNS(SVG, 'path'); p.setAttribute('class', c); g.append(p); }
-    for (let k = 0; k < 4; k++) { const c = document.createElementNS(SVG, 'circle'); if (k > 1) { c.setAttribute('class', 'grab'); c.dataset.end = 'ab'[k - 2]; } g.append(c); }
+    g = svgEl('g'); g.dataset.id = key; const p = g.parts = {};
+    for (const c of ['halo', 'glow3', 'glow2', 'glow1', 'cord', 'twist', 'hit']) g.append(p[c] = svgEl('path', c));
+    for (const c of ['k1', 'k2', 'g1', 'g2']) g.append(p[c] = svgEl('circle', c[0] === 'g' ? 'grab' : ''));
+    p.g1.dataset.end = 'a'; p.g2.dataset.end = 'b'; g.insertBefore(p.bulbs = svgEl('g', 'bulbs'), p.hit);
     lines.set(key, g);
   }
-  const d = curve(a, b, s.slack);
-  g.setAttribute('class', sel === key ? 'on' : '');
-  const [halo, body, twist, hit, k1, k2, g1, g2] = g.children;
-  for (const p of [halo, body, twist, hit]) p.setAttribute('d', d);
-  halo.setAttribute('stroke-width', s.w + 5);
-  body.setAttribute('stroke', s.color); body.setAttribute('stroke-width', s.w);
-  twist.setAttribute('stroke', '#fff'); twist.setAttribute('opacity', '.32'); twist.setAttribute('stroke-width', s.w * .55); twist.setAttribute('stroke-dasharray', `${s.w * .5} ${s.w * 1.7}`);
-  [[k1, a], [k2, b]].forEach(([k, p]) => { k.setAttribute('cx', p[0]); k.setAttribute('cy', p[1]); k.setAttribute('r', s.w * 1.15); k.setAttribute('fill', s.color); });
-  [[g1, a], [g2, b]].forEach(([k, p]) => { k.setAttribute('cx', p[0]); k.setAttribute('cy', p[1]); k.setAttribute('r', 7); });
+  const p = g.parts, kind = KINDS[s.kind] ? s.kind : 'plain', d = curve(a, b, s.slack), bulbs = kind === 'lights' || kind === 'warm', rgb = kind === 'rgb', paint = `url(#rgb-${key})`;
+  g.dataset.look = `${kind === 'plain' ? '' : 'lit'}${bulbs && !s.still ? ' moving' : ''}`;
+  g.setAttribute('class', `${g.dataset.look}${sel === key ? ' on' : ''}`);
+  for (const c of ['halo', 'cord', 'twist', 'hit']) p[c].setAttribute('d', d);
+  attrs(p.halo, { 'stroke-width': s.w + 5 });
+  const color = rgb ? paint : kind === 'lights' ? '#1f5a3c' : kind === 'warm' ? '#94693a' : s.color, w = kind === 'lights' ? 1 + s.w * .35 : kind === 'warm' ? .8 + s.w * .2 : s.w;
+  attrs(p.cord, { stroke: color, 'stroke-width': w });
+  attrs(p.twist, { stroke: '#fff', opacity: rgb ? .75 : .32, 'stroke-width': rgb ? s.w * .35 : s.w * .55, 'stroke-dasharray': rgb ? 'none' : `${s.w * .5} ${s.w * 1.7}`, visibility: bulbs ? 'hidden' : 'inherit' });
+  // Wide, faint strokes for the glow: a blur would have to be worked out again for every frame.
+  [[p.glow3, 7, .13], [p.glow2, 4.4, .2], [p.glow1, 2.4, .4]].forEach(([k, m, o]) => rgb ? attrs(k, { d, stroke: paint, 'stroke-width': s.w * m, opacity: o }) : k.removeAttribute('d'));
+  if (rgb && !p.fade) { p.fade = svgEl('linearGradient'); attrs(p.fade, { id: `rgb-${key}`, gradientUnits: 'userSpaceOnUse', spreadMethod: 'repeat' }); p.fade.innerHTML = RAINBOW.map((c, k) => `<stop offset="${k / 7}" stop-color="${c}"/>`).join(''); g.prepend(p.fade); }
+  if (rgb) {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; p.way = [(b[0] - a[0]) / len * WAVE, (b[1] - a[1]) / len * WAVE];
+    attrs(p.fade, { x1: a[0], y1: a[1], x2: a[0] + p.way[0], y2: a[1] + p.way[1] }); if (s.still) p.fade.removeAttribute('gradientTransform');
+  }
+  const look = bulbs ? [kind, d, s.w].join() : ''; if (p.look !== look) { p.look = look; p.bulbs.innerHTML = bulbs ? strung(kind, a, b, s) : ''; }
+  [[p.k1, a], [p.k2, b]].forEach(([k, q]) => attrs(k, { cx: q[0], cy: q[1], r: bulbs ? w : s.w * 1.15, fill: rgb ? '#fff' : color }));
+  [[p.g1, a], [p.g2, b]].forEach(([k, q]) => attrs(k, { cx: q[0], cy: q[1], r: 7 }));
   return g;
 }
+/** The bulbs of a string of lights, evenly spaced along it. */
+function strung(kind, a, b, s) {
+  const warm = kind === 'warm', N = 120, pts = Array.from({ length: N + 1 }, (_, k) => along(a, b, s.slack, k / N)), far = [0];
+  for (let k = 1; k <= N; k++) far.push(far[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+  const all = far[N], n = clamp(Math.round(all / (warm ? 13 + s.w * 4 : 16 + s.w * 6)), 1, 400), z = warm ? 1.7 + s.w * .45 : 3 + s.w * .8, out = [];
+  for (let i = 0, k = 1; i < n; i++) {
+    const at = (i + .5) * all / n; while (k < N && far[k] < at) k++;
+    const f = (at - far[k - 1]) / (far[k] - far[k - 1] || 1), x = pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * f, y = pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * f, c = i % BULBS.length;
+    out.push(`<g class="t${i % 3}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${warm ? 0 : [16, -20, 8, -10][i % 4]}) scale(${z.toFixed(2)})">` + (warm
+      ? `<circle class="halo-of" cy=".6" r="5.5" fill="url(#glow${BULBS.length})"/><circle cy=".6" r="1" fill="#ffd36e"/><circle cy=".5" r=".62" fill="#fffbe6"/>`
+      : `<circle class="halo-of" cy="1.9" r="4.4" fill="url(#glow${c})"/><path d="M-.5-.3h1v1h-1z" fill="#17402c"/><path d="M-.6.6C-1.500 1.700-1 2.700 0 3.700 1 2.700 1.500 1.700.6.6z" fill="${BULBS[c]}"/><ellipse cx="-.3" cy="1.600" rx=".25" ry=".6" fill="#fff" opacity=".75"/>`) + '</g>');
+  }
+  return out.join('');
+}
+// The moving kinds. They rest while other windows cover the whole board, which is most of the time.
+let lit = 0, covered = false, asked = 0;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+function shine() {
+  clearTimeout(lit); lit = 0;
+  if (document.hidden || calm.matches) return;
+  const on = [...board.strings, ...(stringing?.from ? [{ ...stringStyle, id: 'new' }] : [])].filter(s => !s.still), waves = on.filter(s => s.kind === 'rgb'), now = performance.now();
+  if (!covered) for (const s of waves) { const p = lines.get(s.id)?.parts, f = now / 4000 % 1; if (p?.fade) p.fade.setAttribute('gradientTransform', `translate(${(p.way[0] * f).toFixed(1)} ${(p.way[1] * f).toFixed(1)})`); }
+  const bulbs = on.some(s => s.kind === 'lights' || s.kind === 'warm'), beat = String(Math.floor(now / 1000) % 3), box = $('#strings');
+  if ((waves.length || bulbs) && now - asked > 2000) { asked = now; api('covered').then(c => { covered = c; }, () => {}); }
+  if (covered) { if (waves.length || bulbs) lit = setTimeout(shine, 1000); return; }
+  if (bulbs && box.dataset.beat !== beat) box.dataset.beat = beat;
+  if (waves.length || bulbs) lit = setTimeout(shine, waves.length ? 66 : 1000 - now % 1000 + 5);
+}
+document.addEventListener('visibilitychange', shine); calm.addEventListener('change', shine);
 function paintStrings() {
   const out = [];
   for (const s of board.strings) {
@@ -215,6 +269,7 @@ function paintStrings() {
   if (stringing?.from) out.push(cord('new', stringing.a, stringing.b, stringStyle));
   sync($('#strings'), out);
   for (const k of lines.keys()) if (k !== 'new' && !isString(k)) lines.delete(k);
+  if (!lit) shine();
 }
 /** Puts the children in order, touching only what moved, so that a note being written on keeps its cursor. */
 function sync(parent, want) {
@@ -233,10 +288,10 @@ const HANDLES = { image: 'nw n ne e se s sw w', note: 'nw n ne e se s sw w', sti
 const CURSORS = ['ns-resize', 'nesw-resize', 'ew-resize', 'nwse-resize'];
 const ANGLE = { n: 0, ne: 1, e: 2, se: 3, s: 4, sw: 5, w: 6, nw: 7 };
 function select(what) {
-  if (sel !== what) { closePop(); const old = lines.get(sel); sel = what; old?.setAttribute('class', ''); if (what) buildCtx(); }
+  if (sel !== what) { closePop(); const old = lines.get(sel); sel = what; old?.setAttribute('class', old.dataset.look); if (what) buildCtx(); }
   const box = $('#sel'), i = get(sel), s = isString(sel);
   box.hidden = !i; $('#ctx').hidden = !i && !s;
-  if (s) lines.get(sel)?.setAttribute('class', 'on');
+  if (s) { const g = lines.get(sel); g?.setAttribute('class', g.dataset.look + ' on'); }
   if (i) {
     const names = (HANDLES[i.type] + (DRAWN[i.kind]?.stretch ? ' n e s w' : '')).split(' ');
     if (box.dataset.names !== names.join()) { box.dataset.names = names.join(); box.replaceChildren(...[...names, 'turn'].map(h => { const b = el('b', { class: h }); b.dataset.h = h; return b; })); }
@@ -276,13 +331,19 @@ function add(i) {
   i.id = id(); endEdit(); board.items.push(i); stick(i); render(); select(i.id); commit(); wake();
   return i;
 }
+/** Takes strings away. What was tied to them stays where it is, on the board. */
+function cut(which) {
+  const gone = board.strings.filter(which), left = board.strings.filter(s => !gone.includes(s)), ends = left.flatMap(s => ['a', 'b'].filter(k => gone.some(g => g.id === s[k].id)).map(k => [s, k, tip(s[k])]));
+  for (const [s, k, p] of ends) if (p) s[k] = { x: p[0], y: p[1] };
+  board.strings = left;
+}
 function remove(what) {
   endEdit();
-  if (isString(what)) board.strings = board.strings.filter(s => s.id !== what);
+  if (isString(what)) cut(s => s.id === what);
   else {
     const gone = [get(what), ...riders(get(what))].map(i => i.id);
+    cut(s => gone.includes(s.a.id) || gone.includes(s.b.id));
     board.items = board.items.filter(i => !gone.includes(i.id));
-    board.strings = board.strings.filter(s => !gone.includes(s.a.id) && !gone.includes(s.b.id));
   }
   select(null); render(); commit();
   toast('Removed.', ['Undo', () => step(undo, redo)]);
@@ -417,8 +478,11 @@ function buildCtx() {
   if (s) {
     const slack = d => () => { const k = isString(sel); k.slack = clamp(Math.round((k.slack + d) * 100) / 100, 0, 1); stringStyle.slack = k.slack; paintStrings(); placeCtx(); commit(); };
     const wide = act('Thickness', 'Thickness', () => openPop(wide, () => el('div', { class: 'widths', style: 'margin:0;width:180px' }, ...[2, 3, 5, 8].map(w => act(`${w} thick`, el('span', { style: `height:${w}px` }), () => { isString(sel).w = stringStyle.w = w; paintStrings(); commit(); })))));
-    const c = colourButton('Colour', 'color', ['#c9302c', ...EDGES.filter(k => k !== '#d6362f')]);
-    out.push(c, wide, act('Pull tighter', 'Tighter', slack(-.1)), act('Let it hang', 'Looser', slack(.1)), line());
+    const kind = act('Kind of string', KINDS[s.kind] ?? KINDS.plain, () => openPop(kind, () => el('div', { class: 'list' }, ...Object.entries(KINDS).map(([k, t]) => el('button', { onclick: () => { const x = isString(sel); setKind(x, k); setKind(stringStyle, k); paintStrings(); commit(); closePop(); buildCtx(); placeCtx(); } }, el('span', { class: 'kind ' + k }), t)))), { class: 'which' });
+    out.push(kind);
+    if (s.kind) out.push(act('Moving lights', 'Moving', e => { const x = isString(sel); if (x.still) delete x.still; else x.still = true; paintStrings(); commit(); e.currentTarget.setAttribute('aria-pressed', String(!x.still)); }, { 'aria-pressed': String(!s.still) }));
+    else out.push(colourButton('Colour', 'color', ['#c9302c', ...EDGES.filter(k => k !== '#d6362f')]));
+    out.push(wide, act('Pull tighter', 'Tighter', slack(-.1)), act('Let it hang', 'Looser', slack(.1)), line());
   }
   if (i) out.push(act('Bring to front', icon(FRONT), () => { front(get(sel)); render(); commit(); }), act('Send to back', icon(BACK), () => { back(get(sel)); render(); commit(); }), act('Make a copy (Ctrl+D)', icon(COPY), () => duplicate(get(sel))));
   out.push(act('Remove (Delete)', icon(TRASH), () => remove(sel)));
@@ -434,7 +498,7 @@ function openPop(button, make) {
 }
 function closePop() { popFor = null; $('#pop').hidden = true; }
 // Using the bars mustn't take the cursor out of the note.
-for (const c of ['#ctx', '#pop', '#bar', '#panel', '#toast']) $(c).addEventListener('pointerdown', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
+for (const c of ['#ctx', '#pop', '#bar', '#panel', '#toast', '#kinds']) $(c).addEventListener('pointerdown', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
 for (const c of ['#ctx', '#pop']) $(c).addEventListener('mousedown', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
 
 // ---- pointer ----
@@ -518,26 +582,48 @@ $('#stage').addEventListener('dblclick', e => { if (!stringing && !e.target.clos
 
 // ---- strings ----
 const stringStyle = { color: '#c9302c', w: 3, slack: .14 };
+/** Warm lights are soft and steady until asked to twinkle. */
+function setKind(s, k) { delete s.kind; delete s.still; if (k !== 'plain') s.kind = k; if (k === 'warm') s.still = true; }
+function kindsBar() {
+  $('#kinds').replaceChildren(...Object.entries(KINDS).map(([k, t]) => el('button', { 'aria-pressed': String(k === (stringStyle.kind ?? 'plain')), onclick: e => { setKind(stringStyle, k); mark(e.currentTarget); paintStrings(); } }, el('span', { class: 'kind ' + k }), t)));
+}
 function string(on) {
-  endEdit(); select(null); stringing = on ? {} : null;
+  endEdit(); select(null); stringing = on ? {} : null; if (on && !['save', 'problem', 'busy'].includes(toastIs)) toast();
   document.body.classList.toggle('stringing', on); $('[data-do=string]').setAttribute('aria-pressed', on);
-  hint(on ? 'Click where the string starts, then where it ends: a picture, a note, a pin or the board itself. Esc to stop.' : ''); paintStrings();
+  hint(on ? 'Click where it starts, then where it ends. Anywhere will do: the bare board, a picture, a note, a pin or another string. Esc to stop.' : ''); $('#kinds').hidden = !on; if (on) kindsBar();
+  paintStrings();
 }
 function end(i, p) { if (!i) return { x: p.x, y: p.y }; const hold = DRAWN[i.kind]?.hold, [u, v] = hold || share(i, p.x, p.y); return { id: i.id, u, v }; }
+/** Whether a string hangs, by way of others, from the one called `from`. */
+const hangs = (s, from, by = []) => s.id === from || !by.includes(s.id) && [s.a, s.b].some(e => { const k = e.id && isString(e.id); return k && hangs(k, from, [...by, s.id]); });
+/** What a string would be tied to here. `mine` is the string being moved: it can't hang from itself. */
+function hook(e, mine) {
+  const i = itemAt(e), p = inside(e); if (i?.type === 'sticker') return end(i, p);
+  let best = null, near = 10;
+  for (const s of board.strings) {
+    if (mine && hangs(s, mine)) continue;
+    const a = tip(s.a), b = tip(s.b); if (!a || !b) continue;
+    const off = t => { const q = along(a, b, s.slack, t); return Math.hypot(q[0] - p.x, q[1] - p.y); };
+    let t = 0; for (let k = 1; k <= 60; k++) if (off(k / 60) < off(t)) t = k / 60;
+    for (let step = 1 / 120; step > 1e-4; step /= 2) for (const k of [t - step, t + step]) if (k >= 0 && k <= 1 && off(k) < off(t)) t = k;
+    if (off(t) < near) { near = off(t); best = { id: s.id, t: Math.round(t * 1e4) / 1e4 }; }
+  }
+  return best ?? end(i, p);
+}
 function pull(e) {
-  e.preventDefault(); const i = itemAt(e), p = at(e);
-  if (stringing.from) { if (apart(end(i, p), stringing.from)) tie(end(i, p)); return; }
-  stringing.from = end(i, p); stringing.a = tip(stringing.from); stringing.b = [p.x, p.y]; paintStrings();
-  drag(e, reach, (moved, ev) => { if (!moved || !stringing?.from) return; const b = end(itemAt(ev), inside(ev)); if (apart(b, stringing.from)) tie(b); }, true);
+  e.preventDefault(); const to = hook(e), p = at(e);
+  if (stringing.from) { if (apart(to, stringing.from)) tie(to); return; }
+  stringing.from = to; stringing.a = tip(stringing.from); stringing.b = [p.x, p.y]; paintStrings();
+  drag(e, reach, (moved, ev) => { if (!moved || !stringing?.from) return; const b = hook(ev); if (apart(b, stringing.from)) tie(b); }, true);
 }
 /** Two ends too close together would make a string nobody could see or pick up again. */
 const apart = (a, b) => { const p = tip(a), q = tip(b); return Math.hypot(p[0] - q[0], p[1] - q[1]) > 12; };
-/** Drags one end of a string somewhere else: onto something, or onto the board. */
+/** Drags one end of a string somewhere else: onto something, another string, or the board. */
 function moveEnd(e, s, which) {
   e.preventDefault(); const before = s[which]; select(s.id);
-  drag(e, ev => { s[which] = inside(ev); paintStrings(); placeCtx(); }, (moved, ev) => {
+  drag(e, ev => { s[which] = hook(ev, s.id); paintStrings(); placeCtx(); }, (moved, ev) => {
     if (!moved) return;
-    const i = itemAt(ev); if (i) s[which] = end(i, at(ev));
+    s[which] = hook(ev, s.id);
     if (!apart(s.a, s.b)) s[which] = before;
     paintStrings(); placeCtx(); commit();
   }, true);
@@ -546,7 +632,7 @@ function tie(b) {
   const s = { id: id(), a: stringing.from, b, ...stringStyle };
   board.strings.push(s); string(false); select(s.id); commit();
 }
-function reach(e) { if (stringing?.from) { const p = inside(e); stringing.b = [p.x, p.y]; paintStrings(); } }
+function reach(e) { if (stringing?.from) { stringing.b = tip(hook(e)); paintStrings(); } }
 addEventListener('pointermove', reach);
 
 // ---- pictures ----
@@ -651,8 +737,8 @@ function openPanel(name) {
 }
 function stickersPanel() {
   const place = (kind, more, w, h) => { closePanel(); const p = middle(); add({ type: 'sticker', kind, x: p.x, y: p.y, w, h, r: 0, ...more }); };
-  const drawn = Object.entries(DRAWN).map(([k, d]) => { const pic = el('div'); pic.innerHTML = d.svg(d.color); const n = (d.size || 1.15); return el('button', { title: d.name, 'aria-label': d.name, onclick: () => place(k, { color: d.color }, d.w * n, d.h * n) }, pic); });
-  return [el('h2', { textContent: 'Pins and stickers' }), el('div', { class: 'drawn' }, ...drawn), el('h2', { textContent: 'Emoji' }), el('div', { class: 'emojis' }, ...EMOJI.map(c => el('button', { textContent: c, onclick: () => place('emoji', { char: c }, 64, 64) }))), el('p', { textContent: 'Anything you put on a picture or note moves along with it.' })];
+  const drawn = Object.entries(GROUPS).flatMap(([title, names]) => [el('h2', { textContent: title }), el('div', { class: 'drawn' }, ...names.map(k => [k, DRAWN[k]]).map(([k, d]) => { const pic = el('div'); pic.innerHTML = d.svg(d.color); const n = (d.size || 1.15); return el('button', { title: d.name, 'aria-label': d.name, onclick: () => place(k, { color: d.color }, d.w * n, d.h * n) }, pic); }))]);
+  return [...drawn, el('h2', { textContent: 'Emoji' }), el('div', { class: 'emojis' }, ...EMOJI.map(c => el('button', { textContent: c, onclick: () => place('emoji', { char: c }, 64, 64) }))), el('p', { textContent: 'Anything you put on a picture or note moves along with it.' })];
 }
 const seg = (options, now, pick) => el('div', { class: 'seg' }, ...options.map(([k, t]) => el('button', { textContent: t, 'aria-pressed': String(k === now), onclick: e => { mark(e.currentTarget); pick(k); } })));
 let win = null;

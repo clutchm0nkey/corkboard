@@ -14,4 +14,6 @@ First time on a PC: `setup.ps1`. Then `./test.sh`, and `./package.sh` for the zi
 
 Set `CORKBOARD_DATA` to a folder for a trial copy that doesn't touch the real board, install itself or start with Windows. With one running, `cargo run --example desktop_check` checks the window order on the real desktop (it presses Show desktop and back).
 
-The pictures on the GitHub page come from `node tests/pictures.mjs <Corkboard.exe> <work folder> <folder of .svg scenes>`.
+`tests/power.mjs` measures what moving lights cost, and checks that they rest while the board is covered. It opens small windows on the real desktop, so leave the PC unlocked and alone meanwhile.
+
+The pictures on the GitHub page come from `node tests/pictures.mjs <Corkboard.exe> <work folder> <folder of .svg scenes>`. Without the scenes, it takes only the ones of the lights and decorations.

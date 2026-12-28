@@ -1,15 +1,64 @@
+<div align="center">
+
+<img src="docs/icon.png" width="112" alt="Corkboard icon">
+
 # Corkboard
 
-A cork board on the Windows desktop, behind every other window. Rust (tao + wry), with the board drawn in WebView2.
+**A cork board for your Windows desktop. Pin up pictures, notes and ideas, right behind your apps.**
 
-- `src/layer.rs` keeps the window at the back, and visible through "Show desktop". `src/place.rs`: which screen, how much of it. `src/store.rs`: saving. `src/os.rs`: installing itself, starting with Windows. `src/tray.rs`: the icon by the clock.
-- `ui/app.js` is the board; `ui/stickers.js` the drawn stickers.
-- The board is in `%LOCALAPPDATA%\Corkboard`: `board.json`, `board.bak` (up to 10 minutes or more older) and `images\`.
+[![Version](https://img.shields.io/github/v/release/clutchm0nkey/corkboard?label=version&color=e8483f)](https://github.com/clutchm0nkey/corkboard/releases/latest)
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-7a4a26)
+![Made with Rust](https://img.shields.io/badge/made%20with-Rust-cf9d61)
+![Early version](https://img.shields.io/badge/status-early%20version-5f7d5a)
 
-- `src/update.rs`: every copy installs the latest GitHub release by itself. It only accepts one signed with `%USERPROFILE%\.corkboard\release-key.pem`, which must never be uploaded. Without it, existing copies can't be updated any more, so keep a backup.
+### [⬇ Download the latest version](https://github.com/clutchm0nkey/corkboard/releases/latest)
 
-To release: raise `version` in Cargo.toml, write `docs/notes.md` (its bullets are shown in the app), then `./test.sh`, `./package.sh` and `./publish.sh`.
+<img src="docs/board.png" width="840" alt="A cork board with four photos joined by red string, three sticky notes, pins, tape and stickers">
 
-First time on a PC: `setup.ps1`. Then `./test.sh`, and `./package.sh` for the zip to give away.
+</div>
 
-Set `CORKBOARD_DATA` to a folder for a trial copy that doesn't touch the real board, install itself or start with Windows. With one running, `cargo run --example desktop_check` checks the window order on the real desktop (it presses Show desktop and back).
+## Why it was built
+
+A real cork board is always there when you look up. Corkboard does the same for your PC: it lives
+on the desktop, behind everything else, and is waiting whenever you clear your windows away.
+
+There is nothing to open and nothing to save. It starts with your PC and keeps every change by
+itself. Your board stays on your own PC, with no account, no advertising and no tracking.
+
+## What it does
+
+| | |
+|---|---|
+| 📌 **On your desktop** | Sits behind all your apps. Press Windows+D to see it, or click its icon by the clock |
+| 🖼️ **Pictures** | Drag them in from a folder or a web page, or paste them. Move, resize, turn, crop and frame them |
+| 📝 **Sticky notes** | Fonts, sizes and colours, bold, italic, underline and strike through, with coloured paper and borders |
+| 🧷 **Pins and stickers** | Pins, paper clips, tape, arrows, stars and 60 emoji. They move with whatever you stick them on |
+| 🧵 **String** | Tie any two things together. The string follows when you move them |
+| 🎨 **Your own look** | Cork in any colour, a plain colour or your own picture, as solid or see-through as you like |
+| 🖥️ **Your own size** | Fill a screen, leave room for your desktop icons, or put it just where you want it |
+| 💾 **Saves itself** | Every change is kept, with a backup copy, and Ctrl+Z takes back a mistake |
+| 🔄 **Stays up to date** | Installs new versions by itself, and asks before it restarts |
+
+<div align="center">
+<img src="docs/note.png" width="410" alt="Writing on a sticky note, with the text colours open">
+<img src="docs/stickers.png" width="410" alt="Choosing from the pins, stickers and emoji">
+<br>
+<img src="docs/mystery.png" width="828" alt="A dark blue board laid out like a detective's: who took the last biscuit?">
+</div>
+
+## Getting started
+
+1. Download **Corkboard-x.y.z.zip** from the [latest release](https://github.com/clutchm0nkey/corkboard/releases/latest), right-click it and choose **Extract All**.
+2. Open **Corkboard.exe**. It installs itself, and opens whenever your PC turns on.
+3. Press **Windows+D** and double-click the board to write your first note.
+
+**You'll need** Windows 10 or 11 (64-bit).
+
+## Good to know
+
+- This is an **early version**, so expect a few rough edges. [Tell us](https://github.com/clutchm0nkey/corkboard/issues) if you find one.
+- It has no Windows code-signing certificate yet, so Windows may show a warning the first time.
+- It goes online only to look for new versions here, and to fetch a picture you drag in from a web page.
+- It was written with an AI assistant. How it works inside, and how to build it, is in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
+<sub>The boards in the pictures are made up. Windows is a Microsoft trademark.</sub>

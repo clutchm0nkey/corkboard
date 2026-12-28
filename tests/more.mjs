@@ -50,6 +50,15 @@ await run(async w => {
   await drop('scan.tif', tiff); check('a scan (TIFF)', await count(1), await js(`return document.querySelector('#toast').textContent`));
   await drop('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><circle cx="10" cy="10" r="9" fill="red"/></svg>'); check('a drawing (SVG)', await count(2), await js(`return document.querySelector('#toast').textContent`));
   let n = 2; if (fs.existsSync('target/photo.heic')) { await drop('IMG_0001.HEIC', fs.readFileSync('target/photo.heic')); check('an iPhone photo (HEIC)', await count(++n), await js(`return document.querySelector('#toast').textContent`)); }
+  // Rarer kinds, through the same door. One with nothing in the file to tell it by (TGA) goes by its name.
+  const tga = Buffer.alloc(18 + 30 * 20 * 3, 90); tga.fill(0, 0, 18); tga[2] = 2; tga.writeUInt16LE(30, 12); tga.writeUInt16LE(20, 14); tga[16] = 24;
+  await drop('old game.TGA', tga); check('a TGA, known by its name', await count(++n), await js(`return document.querySelector('#toast').textContent`));
+  const ico = fs.readFileSync('assets/icon.ico'); await drop('app.ico', ico); check('an icon', await count(++n), await js(`return document.querySelector('#toast').textContent`));
+  const psd = Buffer.concat([Buffer.from('8BPS\0\x01\0\0\0\0\0\0\0\x03\0\0\0\x10\0\0\0\x10\0\x08\0\x03', 'latin1'), Buffer.alloc(14), Buffer.alloc(16 * 16 * 3, 160)]);
+  await drop('poster.psd', psd); check('a Photoshop file', await count(++n), await js(`return document.querySelector('#toast').textContent`));
+  const srv = (await import('http')).createServer((q, r) => r.end(tiff)).listen(0, '127.0.0.1'); await new Promise(r => srv.once('listening', r));
+  await js(`const d=new DataTransfer();d.setData('text/html','<img src="http://127.0.0.1:${srv.address().port}/scan.tif">');document.querySelector('#items').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,clientX:900,clientY:700,dataTransfer:d}))`);
+  check('a rare kind from a web page', await count(++n), await js(`return document.querySelector('#toast').textContent`)); srv.close();
   await js(`Object.defineProperty(document,'hasFocus',{value:()=>false,configurable:true});dispatchEvent(new Event('blur'));await new Promise(r=>setTimeout(r,700))`);
   await drop('IMG_0002.HEIC', '\0\0\0\x18ftypheic broken'); await until(`/iPhone photo/.test(document.querySelector('#toast').textContent)`); await sleep(400);
   check('a refusal can be seen while another window is in use', await js(`const t=document.querySelector('#toast');return document.body.classList.contains('away')&&!t.hidden&&getComputedStyle(t).opacity==='1'`)); await shot('m4-refused');

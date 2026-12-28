@@ -501,19 +501,22 @@ async function drawing(blob) {
   try { i.src = url; await i.decode(); const w = i.naturalWidth || 300, h = i.naturalHeight || 300, k = 1200 / Math.max(w, h), c = new OffscreenCanvas(Math.max(1, w * k), Math.max(1, h * k)); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); return c.transferToImageBitmap(); } finally { URL.revokeObjectURL(url); }
 }
 /** A photo straight from a camera is far larger than any screen, and a few of them would slow the board. */
+/** What can be kept as it is. Anything else is redrawn. */
+const KEPT = [/^\x89PNG/, /^\xff\xd8\xff/, /^GIF8/, /^RIFF....WEBP/s, /^....ftypavi[fs]/s];
 async function prepare(blob) {
+  const head = await blob.slice(0, 512).text(), start = String.fromCharCode(...new Uint8Array(await blob.slice(0, 16).arrayBuffer()));
   const name = blob.name ? `"${blob.name}"` : 'That';
-  let pic = await createImageBitmap(blob).catch(() => null), redraw = false;
-  if (!pic && (blob.type === 'image/svg+xml' || /\.svg$/i.test(blob.name))) { pic = await drawing(blob).catch(() => null); redraw = true; }
+  let pic = await createImageBitmap(blob).catch(() => null), redraw = !KEPT.some(k => k.test(start));
+  if (!pic && /<svg|<\?xml/i.test(head)) pic = await drawing(blob).catch(() => null);
   else if (!pic) {
-    // Windows itself can open more kinds, such as iPhone photos.
-    const r = await fetch('/api/convert', { method: 'POST', body: blob });
+    // Everything the browser doesn't know: iPhone photos, camera RAW, Photoshop and so on.
+    const r = await fetch('/api/convert?' + (/\.(\w+)$/.exec(blob.name)?.[1] ?? ''), { method: 'POST', body: blob });
     if (!r.ok) { const { error } = await r.json(); throw new Error(error.startsWith("isn't") ? `${name} ${error}` : error); }
     blob = await r.blob(); pic = await createImageBitmap(blob);
   }
-  if (!pic) throw new Error(`${name} isn't a picture Corkboard can show. Try JPG, PNG, GIF, WebP or HEIC.`);
+  if (!pic) throw new Error(`${name} isn't a picture Corkboard can show. If another program can open it, save it there as a JPG or PNG.`);
   const { width: w, height: h } = pic, k = BIG / Math.max(w, h);
-  if (!redraw && (k >= 1 || blob.type === 'image/gif')) return { blob, w, h };
+  if (!redraw && (k >= 1 || /^GIF8/.test(start))) return { blob, w, h };
   const m = Math.min(1, k), c = new OffscreenCanvas(Math.round(w * m), Math.round(h * m)), g = c.getContext('2d');
   g.imageSmoothingQuality = 'high'; g.drawImage(pic, 0, 0, c.width, c.height);
   return { blob: await c.convertToBlob({ type: 'image/webp', quality: .9 }), w: c.width, h: c.height };
@@ -527,15 +530,16 @@ function put({ name, w, h }, p) {
 const complain = text => toast(text, ['OK', () => {}], 'problem');
 async function addFiles(files, p = middle()) {
   const wrong = []; let n = 0;
-  if (files.some(f => f.size > 8e6 || /\.hei[cf]$/i.test(f.name))) toast(files.length > 1 ? 'Adding the pictures…' : 'Adding the picture…', null, 'busy');
+  if (files.some(f => f.size > 8e6 || !/\.(jpe?g|png|gif|webp)$/i.test(f.name))) toast(files.length > 1 ? 'Adding the pictures…' : 'Adding the picture…', null, 'busy');
   for (const f of files) try { put(await keep(f), { x: p.x + n * 34, y: p.y + n * 26 }); n++; } catch (e) { wrong.push(e.message); }
   if (wrong.length) complain(wrong.length > 1 ? `${wrong[0]} ${wrong.length - 1} more couldn't be added either.` : wrong[0]); else if (toastIs === 'busy') toast();
 }
 async function addUrl(url, p) {
   toast('Getting the picture…', null, 'busy');
   try {
-    const { name } = await api('fetch', url), img = new Image(); img.src = '/images/' + name; await img.decode();
-    toast(); put({ name, w: img.naturalWidth, h: img.naturalHeight }, p);
+    const r = await fetch('/api/fetch', { method: 'POST', body: url });
+    if (!r.ok) throw new Error((await r.json()).error);
+    const got = await keep(await r.blob()); toast(); put(got, p);
   } catch (e) { complain(e.message); }
 }
 /** A data: address in a page can't be fetched under the page's own rules, so it's unpacked here. */

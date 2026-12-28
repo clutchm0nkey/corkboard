@@ -84,11 +84,6 @@ impl App {
             }),
             "save" => store().save(body).map(|()| json!({})),
             "picture" => store().add_picture(body).map(|n| json!({ "name": n })),
-            "fetch" => {
-                let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
-                let data = os::fetch(&String::from_utf8_lossy(body), &self.dir.join(format!("fetch-{n}.tmp")))?;
-                store().add_picture(&data).map(|n| json!({ "name": n }))
-            }
             "window" => Ok(self.window()),
             "startup" => os::start_with_windows(body == b"true").map(|()| self.window()),
             "auto" => self.updater.set_auto(body == b"true").map(|()| self.window()),
@@ -105,8 +100,15 @@ impl App {
                 return reply(405, "text/plain", &b""[..]);
             }
             if what == "convert" {
-                return match corkboard::convert::to_png(req.body()) {
+                return match corkboard::convert::to_png(req.body(), req.uri().query().unwrap_or("")) {
                     Ok(png) => reply(200, "image/png", png),
+                    Err(e) => reply(400, "application/json", json!({ "error": e }).to_string().into_bytes()),
+                };
+            }
+            if what == "fetch" {
+                let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+                return match os::fetch(&String::from_utf8_lossy(req.body()), &self.dir.join(format!("fetch-{n}.tmp"))) {
+                    Ok(data) => reply(200, "application/octet-stream", data),
                     Err(e) => reply(400, "application/json", json!({ "error": e }).to_string().into_bytes()),
                 };
             }

@@ -50,6 +50,8 @@ export async function connect() {
   const key = async (k, code, vk, mod = 0) => { for (const type of [k === 'Enter' ? 'keyDown' : 'rawKeyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key: k, code, windowsVirtualKeyCode: vk, modifiers: mod, text: k === 'Enter' && type === 'keyDown' ? '\r' : undefined }); };
   const click = async sel => {
     const p = await js(`const r=document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]`);
+    // The buttons hide until the mouse moves, and a real one always does before it clicks.
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p[0], y: p[1] });
     for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, x: p[0], y: p[1], button: 'left', clickCount: 1 });
   };
   const mouse = (type, x, y, more = {}) => cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...more });

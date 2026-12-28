@@ -1,4 +1,5 @@
 pub mod convert;
+pub mod kinds;
 pub mod layer;
 pub mod os;
 pub mod place;

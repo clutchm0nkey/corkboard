@@ -1,11 +1,14 @@
 [package]
 name = "corkboard"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 description = "A cork board that sits on the desktop, behind everything else"
 
 [dependencies]
 ed25519-dalek = { version = "3.0.0", default-features = false, features = ["fast"] }
+hayro-jpeg2000 = "0.6"
+image = { version = "0.25", default-features = false, features = ["dds", "exr", "ff", "hdr", "ico", "jpeg", "png", "pnm", "qoi", "tga", "tiff"] }
+jxl-oxide = { version = "0.12", default-features = false, features = ["image"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 sha2 = "0.11.3"

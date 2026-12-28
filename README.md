@@ -30,12 +30,12 @@ itself. Your board stays on your own PC, with no account, no advertising and no 
 | | |
 |---|---|
 | 📌 **On your desktop** | Sits behind all your apps. Press Windows+D to see it, or click its icon by the clock |
-| 🖼️ **Pictures** | Drag them in from a folder or a web page, or paste them. Move, resize, turn, crop and frame them |
+| 🖼️ **Pictures** | Drag them in from a folder or a web page, or paste them. iPhone photos too. Move, resize, turn, crop and frame them |
 | 📝 **Sticky notes** | Fonts, sizes and colours, bold, italic, underline and strike through, with coloured paper and borders |
 | 🧷 **Pins and stickers** | Pins, paper clips, tape, arrows, stars and 60 emoji. They move with whatever you stick them on |
-| 🧵 **String** | Tie any two things together. The string follows when you move them |
-| 🎨 **Your own look** | Cork in any colour, a plain colour or your own picture, as solid or see-through as you like |
-| 🖥️ **Your own size** | Fill a screen, leave room for your desktop icons, or put it just where you want it |
+| 🧵 **String** | Tie things together, or run it anywhere on the board. It follows when you move what it's tied to |
+| 🎨 **Your own look** | Cork in any colour, a plain colour or your own picture, as solid or see-through as you like, with a border in wood or plain colour |
+| 🖥️ **Your own size** | Fill a screen, leave room for your desktop icons, or pull the edges to any size you want |
 | 💾 **Saves itself** | Every change is kept, with a backup copy, and Ctrl+Z takes back a mistake |
 | 🔄 **Stays up to date** | Installs new versions by itself, and asks before it restarts |
 

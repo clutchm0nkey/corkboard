@@ -26,7 +26,7 @@ await run(async first => {
   await drop(W - 420, 640, `d.setData('text/html','<img src="http://127.0.0.1:${srv.address().port}/a.png">')`);
   check('a picture from a web page is fetched', await until(`document.querySelectorAll('.image').length === 2`, 8000)); srv.close();
   await drop(500, 500, `d.items.add(new File(['hello'],'notes.txt',{type:'text/plain'}))`);
-  check('something else is refused politely', await until(`/notes.txt/.test(document.querySelector('#toast').textContent)`));
+  check('something else is refused, with the reason', await until(`/notes.txt/.test(document.querySelector('#toast').textContent)`));
 
   // Moving, resizing, turning.
   const photo = (await eventually(() => saved().items.filter(i => i.type === 'image').length === 2), saved().items.find(i => i.type === 'image' && i.w === 340));

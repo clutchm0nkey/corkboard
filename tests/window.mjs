@@ -10,7 +10,7 @@ export const data = path.join(work, 'data-' + process.pid);
 export const port = await new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 fs.mkdirSync(work, { recursive: true });
 // Chromium stops drawing a window that is covered, which this one nearly always is.
-export const start = () => spawn(exe, [], { env: { ...process.env, CORKBOARD_DATA: data, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --disable-features=CalculateNativeWinOcclusion,msWebOOUI` } });
+export const start = () => spawn(exe, [], { env: { ...process.env, CORKBOARD_DATA: data, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}${process.env.AS_SHIPPED ? "" : " --disable-features=CalculateNativeWinOcclusion,msWebOOUI"}` } });
 export const life = { app: start() };
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 let bad = 0;

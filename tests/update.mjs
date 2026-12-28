@@ -38,7 +38,7 @@ await run(async w => {
   check('no news on a first start', await w.js(`return document.querySelector('#toast').hidden`));
 
   serve('9.9.9', newExe); drops = 1;
-  await w.click('[data-do=settings]'); await w.click('#check');
+  await w.click('[data-do=settings]'); await w.until(`document.querySelector('#check')`); await w.click('#check');
   check('a good one is installed, even after a dropped connection', await w.until(`/9.9.9 is ready/.test(document.querySelector('#toast').textContent)`, 20000) && now() === hash(newExe));
   check('and shows under Board', await w.until(`document.querySelector('#restart')`)); await sleep(300); await w.shot('u1-ready');
   await w.click('#toast button:last-child');

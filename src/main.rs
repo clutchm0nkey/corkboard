@@ -104,6 +104,12 @@ impl App {
             if req.method() != "POST" {
                 return reply(405, "text/plain", &b""[..]);
             }
+            if what == "convert" {
+                return match corkboard::convert::to_png(req.body()) {
+                    Ok(png) => reply(200, "image/png", png),
+                    Err(e) => reply(400, "application/json", json!({ "error": e }).to_string().into_bytes()),
+                };
+            }
             let (status, v) = match self.api(what, req.body()) {
                 Ok(v) => (200, v),
                 Err(e) => (400, json!({ "error": e })),
@@ -164,6 +170,8 @@ fn main() {
         .with_transparent(true)
         .with_resizable(false)
         .with_skip_taskbar(true)
+        // The page takes drops itself.
+        .with_drag_and_drop(false)
         .with_focused(false)
         .with_inner_size(tao::dpi::PhysicalSize::new(800, 600))
         .build(&event_loop)

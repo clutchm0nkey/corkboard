@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="/style.css">
 <body>
 <div id="bg"><div id="look"></div></div>
+<div id="frame" hidden></div>
 <div id="stage">
   <div id="items"></div>
   <svg id="strings"></svg>
@@ -23,8 +24,10 @@
 <div id="pop" class="chrome" hidden></div>
 <div id="hint" class="chrome" role="status" hidden></div>
 <div id="toast" class="chrome" role="status" hidden></div>
+<div id="grip" title="Drag to move the board" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg></div>
+<div id="edges" aria-hidden="true"><b data-h="n"></b><b data-h="e"></b><b data-h="s"></b><b data-h="w"></b><b data-h="nw"></b><b data-h="ne"></b><b data-h="sw"></b><b data-h="se"></b></div>
 <div id="arrange" hidden></div>
-<input id="file" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp,image/avif" multiple hidden>
+<input id="file" type="file" accept="image/*,.heic,.heif,.jfif,.tif,.tiff,.svg" multiple hidden>
 <script type="module" src="/app.js"></script>
 </body>
 </html>

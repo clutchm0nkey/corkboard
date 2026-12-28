@@ -22,13 +22,14 @@ const INKS = ['#2b2622', '#6b6560', '#ffffff', '#d6362f', '#e07a1f', '#c79a00', 
 const PAPERS = ['#ffe88a', '#ffd0a6', '#ffc2cf', '#dccbf5', '#bfe0fb', '#c4ecd0', '#ffffff', '#f3ead7', '#e3e6e8', '#fff36b', '#ff9e8c', '#8fdcd2'];
 const EDGES = ['#e0bd3f', '#d98b45', '#d9728a', '#8d6fc7', '#4e95cf', '#55a86d', '#ffffff', '#2b2622', '#8a8f94', '#d6362f', '#7a4a26', '#1f8a8a'];
 const BOARDS = ['#cf9d61', '#b07b45', '#8a5a34', '#e3c79c', '#5f7d5a', '#3e5a4d', '#4a6fa0', '#2c3947', '#8d4a4a', '#b9a3c9', '#f3efe6', '#2a2a2c'];
+const FRAMES = ['#7a4a26', '#4d2f1b', '#a8743f', '#d9b98a', '#2b2622', '#6d747a', '#ffffff', '#b8923a', '#8d2f2b', '#2f5d4a', '#2b4a78', '#d9728a'];
 const FONTS = ['Segoe Print', 'Segoe Script', 'Ink Free', 'Comic Sans MS', 'Gabriola', 'Segoe UI', 'Arial', 'Verdana', 'Trebuchet MS', 'Georgia', 'Times New Roman', 'Palatino Linotype', 'Courier New', 'Consolas', 'Impact'];
 const SIZES = [10, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 64, 80];
 
 const fresh = () => {
   const w = innerWidth, h = innerHeight, note = id();
   return {
-    v: 1, bg: { style: 'cork', color: BOARDS[0], opacity: 1, image: '', fit: 'cover' }, strings: [],
+    v: 1, bg: { style: 'cork', color: BOARDS[0], opacity: 1, image: '', fit: 'cover', frame: 'wood', frameColor: FRAMES[0], frameWidth: 16 }, strings: [],
     items: [
       { id: note, type: 'note', x: w / 2, y: h * .42, w: 340, h: 268, r: -2, paper: PAPERS[0], edge: EDGES[0], bw: 2, html: '<b>Welcome to your board</b><br>Drag pictures here from a folder or a web page.<br>Double-click the board to add a note.<br>Click a note to write on it.' },
       { id: id(), type: 'sticker', kind: 'pin', color: DRAWN.pin.color, x: w / 2 - 4, y: h * .42 - 132, w: 34, h: 49.3, r: 0, on: note },
@@ -76,9 +77,12 @@ const spot = (i, u, v) => { const [dx, dy] = turn((u - .5) * i.w, (v - .5) * i.h
 const share = (i, x, y) => { const [dx, dy] = turn(x - i.x, y - i.y, -i.r); return [dx / i.w + .5, dy / i.h + .5]; };
 const holds = (i, x, y) => share(i, x, y).every(k => k >= 0 && k <= 1);
 const riders = i => { const out = [], look = p => board.items.forEach(k => { if (k.on === p && !out.includes(k)) { out.push(k); look(k.id); } }); look(i.id); return out; };
+/** Where a string's end is: tied to an item, or put on the board itself. */
+const tip = e => { if (!e.id) return [e.x, e.y]; const i = get(e.id); return i && spot(i, e.u, e.v); };
+const loose = () => board.strings.flatMap(s => [s.a, s.b]).filter(e => !e.id);
 /** A smaller window (say, a laptop off its dock) shows the whole layout smaller, and changes nothing. */
 function rescale() {
-  const fit = (x, y) => Math.min(1, innerWidth / x, innerHeight / y), most = f => Math.max(20, ...board.items.map(f));
+  const fit = (x, y) => Math.min(1, innerWidth / x, innerHeight / y), most = f => Math.max(20, ...board.items.map(f), ...loose().map(e => f({ ...e, w: 0, h: 0, r: 0 })));
   scale = fit(most(i => i.x + 20), most(i => i.y + 20));
   // Things may hang over the edge where someone put them there, but not because the board shrank.
   if (scale < 1) scale = fit(most(i => Math.max(...[0, 1].flatMap(u => [0, 1].map(v => spot(i, u, v)[0]))) + 10), most(i => Math.max(...[0, 1].flatMap(u => [0, 1].map(v => spot(i, u, v)[1]))) + 10));
@@ -91,6 +95,8 @@ function background() {
   look.className = b.opacity > .15 ? 'shade' : '';
   look.style.opacity = b.opacity;
   look.style.background = b.style === 'image' && b.image ? `${b.color} url(/images/${b.image}) center / ${b.fit === 'tile' ? 'auto' : b.fit} ${b.fit === 'tile' ? 'repeat' : 'no-repeat'}` : b.style === 'cork' ? `${b.color} url(${cork()})` : b.color;
+  const f = $('#frame'); f.hidden = !['wood', 'plain'].includes(b.frame); f.className = b.frame;
+  f.style.setProperty('--fc', b.frameColor); f.style.setProperty('--fw', clamp(+b.frameWidth || 0, 0, 80) + 'px');
 }
 let corkUrl;
 /** Specks of light and dark, see-through, so that the board's colour shows. */
@@ -158,24 +164,25 @@ function cord(key, a, b, s) {
   if (!g) {
     g = document.createElementNS(SVG, 'g'); g.dataset.id = key;
     for (const c of ['halo', 'cord', 'twist', 'hit']) { const p = document.createElementNS(SVG, 'path'); p.setAttribute('class', c); g.append(p); }
-    for (let k = 0; k < 2; k++) g.append(document.createElementNS(SVG, 'circle'));
+    for (let k = 0; k < 4; k++) { const c = document.createElementNS(SVG, 'circle'); if (k > 1) { c.setAttribute('class', 'grab'); c.dataset.end = 'ab'[k - 2]; } g.append(c); }
     lines.set(key, g);
   }
   const d = curve(a, b, s.slack);
   g.setAttribute('class', sel === key ? 'on' : '');
-  const [halo, body, twist, hit, k1, k2] = g.children;
+  const [halo, body, twist, hit, k1, k2, g1, g2] = g.children;
   for (const p of [halo, body, twist, hit]) p.setAttribute('d', d);
   halo.setAttribute('stroke-width', s.w + 5);
   body.setAttribute('stroke', s.color); body.setAttribute('stroke-width', s.w);
   twist.setAttribute('stroke', '#fff'); twist.setAttribute('opacity', '.32'); twist.setAttribute('stroke-width', s.w * .55); twist.setAttribute('stroke-dasharray', `${s.w * .5} ${s.w * 1.7}`);
   [[k1, a], [k2, b]].forEach(([k, p]) => { k.setAttribute('cx', p[0]); k.setAttribute('cy', p[1]); k.setAttribute('r', s.w * 1.15); k.setAttribute('fill', s.color); });
+  [[g1, a], [g2, b]].forEach(([k, p]) => { k.setAttribute('cx', p[0]); k.setAttribute('cy', p[1]); k.setAttribute('r', 7); });
   return g;
 }
 function paintStrings() {
   const out = [];
   for (const s of board.strings) {
-    const a = get(s.a.id), b = get(s.b.id);
-    if (a && b) out.push(cord(s.id, spot(a, s.a.u, s.a.v), spot(b, s.b.u, s.b.v), s));
+    const a = tip(s.a), b = tip(s.b);
+    if (a && b) out.push(cord(s.id, a, b, s));
   }
   if (stringing?.from) out.push(cord('new', stringing.a, stringing.b, stringStyle));
   sync($('#strings'), out);
@@ -217,9 +224,9 @@ function placeCtx() {
     const pts = [[0, 0], [1, 0], [0, 1], [1, 1]].map(p => spot(i, ...p)), ys = pts.map(p => p[1]);
     x = i.x; top = Math.min(...ys) - 40; bottom = Math.max(...ys) + 14;
   } else {
-    const a = get(s.a.id), b = get(s.b.id); if (!a || !b) return;
-    const p = spot(a, s.a.u, s.a.v), q = spot(b, s.b.u, s.b.v), d = Math.hypot(p[0] - q[0], p[1] - q[1]);
-    x = (p[0] + q[0]) / 2; bottom = (p[1] + q[1]) / 2 + d * s.slack / 2 + 16; top = bottom - 44;
+    const p = tip(s.a), q = tip(s.b); if (!p || !q) return;
+    const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+    x = (p[0] + q[0]) / 2; bottom = Math.max((p[1] + q[1]) / 2 + d * s.slack / 2, d < 260 ? Math.max(p[1], q[1]) : 0) + 16; top = bottom - 44;
   }
   const w = c.offsetWidth, h = c.offsetHeight, above = top * scale - h;
   c.style.left = clamp(x * scale - w / 2, 8, Math.max(8, innerWidth - w - 8)) + 'px';
@@ -446,7 +453,7 @@ $('#stage').addEventListener('pointerdown', e => {
   closePop(); closePanel();
   if (stringing) return pull(e);
   const h = e.target.dataset?.h; if (h && get(sel)) { e.preventDefault(); return resize(e, get(sel), h); }
-  const s = e.target.closest('#strings g'); if (s) { endEdit(); return select(s.dataset.id); }
+  const s = e.target.closest('#strings g'); if (s) { endEdit(); if (e.target.dataset.end) return moveEnd(e, isString(s.dataset.id), e.target.dataset.end); return select(s.dataset.id); }
   const n = e.target.closest('.item');
   if (!n) { endEdit(); return select(null); }
   if (editing === n.dataset.id && e.target.closest('.text')) return;
@@ -459,15 +466,26 @@ const stringStyle = { color: '#c9302c', w: 3, slack: .14 };
 function string(on) {
   endEdit(); select(null); stringing = on ? {} : null;
   document.body.classList.toggle('stringing', on); $('[data-do=string]').setAttribute('aria-pressed', on);
-  hint(on ? 'Click the two things to connect, or drag from one to the other. Esc to stop.' : ''); paintStrings();
+  hint(on ? 'Click where the string starts, then where it ends: a picture, a note, a pin or the board itself. Esc to stop.' : ''); paintStrings();
 }
-function end(i, p) { const hold = DRAWN[i.kind]?.hold, [u, v] = hold || share(i, p.x, p.y); return { id: i.id, u, v }; }
+function end(i, p) { if (!i) return { x: p.x, y: p.y }; const hold = DRAWN[i.kind]?.hold, [u, v] = hold || share(i, p.x, p.y); return { id: i.id, u, v }; }
 function pull(e) {
   e.preventDefault(); const i = itemAt(e), p = at(e);
-  if (!i) return;
-  if (stringing.from && stringing.from.id !== i.id) return tie(end(i, p));
-  stringing.from = end(i, p); stringing.a = spot(i, stringing.from.u, stringing.from.v); stringing.b = [p.x, p.y]; paintStrings();
-  drag(e, () => {}, (moved, ev) => { const j = moved && itemAt(ev); if (j && stringing?.from && j.id !== stringing.from.id) tie(end(j, at(ev))); });
+  if (stringing.from) { if (apart(end(i, p), stringing.from)) tie(end(i, p)); return; }
+  stringing.from = end(i, p); stringing.a = tip(stringing.from); stringing.b = [p.x, p.y]; paintStrings();
+  drag(e, () => {}, (moved, ev) => { if (!moved || !stringing?.from) return; const b = end(itemAt(ev), at(ev)); if (apart(b, stringing.from)) tie(b); });
+}
+/** Two ends too close together would make a string nobody could see or pick up again. */
+const apart = (a, b) => { const p = tip(a), q = tip(b); return Math.hypot(p[0] - q[0], p[1] - q[1]) > 12; };
+/** Drags one end of a string somewhere else: onto something, or onto the board. */
+function moveEnd(e, s, which) {
+  e.preventDefault(); const before = s[which]; select(s.id);
+  drag(e, ev => { const p = at(ev); s[which] = { x: clamp(p.x, 2, innerWidth / scale - 2), y: clamp(p.y, 2, innerHeight / scale - 2) }; paintStrings(); placeCtx(); }, (moved, ev) => {
+    if (!moved) return;
+    const i = itemAt(ev); if (i) s[which] = end(i, at(ev));
+    if (!apart(s.a, s.b)) s[which] = before;
+    paintStrings(); placeCtx(); commit();
+  });
 }
 function tie(b) {
   const s = { id: id(), a: stringing.from, b, ...stringStyle };
@@ -477,13 +495,26 @@ addEventListener('pointermove', e => { if (stringing?.from) { const p = at(e); s
 
 // ---- pictures ----
 const BIG = 2560;
+/** Drawings have no size in dots, so they're drawn once, large enough. */
+async function drawing(blob) {
+  const i = new Image(), url = URL.createObjectURL(new Blob([blob], { type: 'image/svg+xml' }));
+  try { i.src = url; await i.decode(); const w = i.naturalWidth || 300, h = i.naturalHeight || 300, k = 1200 / Math.max(w, h), c = new OffscreenCanvas(Math.max(1, w * k), Math.max(1, h * k)); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); return c.transferToImageBitmap(); } finally { URL.revokeObjectURL(url); }
+}
 /** A photo straight from a camera is far larger than any screen, and a few of them would slow the board. */
 async function prepare(blob) {
-  const pic = await createImageBitmap(blob).catch(() => null);
-  if (!pic) throw new Error(`${blob.name ? `"${blob.name}"` : 'That'} isn't a picture Corkboard can show. Try JPG, PNG, GIF or WebP.`);
+  const name = blob.name ? `"${blob.name}"` : 'That';
+  let pic = await createImageBitmap(blob).catch(() => null), redraw = false;
+  if (!pic && (blob.type === 'image/svg+xml' || /\.svg$/i.test(blob.name))) { pic = await drawing(blob).catch(() => null); redraw = true; }
+  else if (!pic) {
+    // Windows itself can open more kinds, such as iPhone photos.
+    const r = await fetch('/api/convert', { method: 'POST', body: blob });
+    if (!r.ok) { const { error } = await r.json(); throw new Error(error.startsWith("isn't") ? `${name} ${error}` : error); }
+    blob = await r.blob(); pic = await createImageBitmap(blob);
+  }
+  if (!pic) throw new Error(`${name} isn't a picture Corkboard can show. Try JPG, PNG, GIF, WebP or HEIC.`);
   const { width: w, height: h } = pic, k = BIG / Math.max(w, h);
-  if (k >= 1 || blob.type === 'image/gif') return { blob, w, h };
-  const c = new OffscreenCanvas(Math.round(w * k), Math.round(h * k)), g = c.getContext('2d');
+  if (!redraw && (k >= 1 || blob.type === 'image/gif')) return { blob, w, h };
+  const m = Math.min(1, k), c = new OffscreenCanvas(Math.round(w * m), Math.round(h * m)), g = c.getContext('2d');
   g.imageSmoothingQuality = 'high'; g.drawImage(pic, 0, 0, c.width, c.height);
   return { blob: await c.convertToBlob({ type: 'image/webp', quality: .9 }), w: c.width, h: c.height };
 }
@@ -492,17 +523,20 @@ function put({ name, w, h }, p) {
   const k = Math.min(1, 340 / w, 340 / h);
   return add({ type: 'image', src: name, x: clamp(p.x, 20, innerWidth / scale - 20), y: clamp(p.y, 20, innerHeight / scale - 20), w: Math.max(40, w * k), h: Math.max(40, h * k), r: 0, frame: 'none' });
 }
+/** Stays until it's read: someone dragging a file in is looking at another window. */
+const complain = text => toast(text, ['OK', () => {}], 'problem');
 async function addFiles(files, p = middle()) {
   const wrong = []; let n = 0;
+  if (files.some(f => f.size > 8e6 || /\.hei[cf]$/i.test(f.name))) toast(files.length > 1 ? 'Adding the pictures…' : 'Adding the picture…', null, 'busy');
   for (const f of files) try { put(await keep(f), { x: p.x + n * 34, y: p.y + n * 26 }); n++; } catch (e) { wrong.push(e.message); }
-  if (wrong.length) toast(wrong.length > 1 ? `${wrong[0]} ${wrong.length - 1} more couldn't be added either.` : wrong[0]);
+  if (wrong.length) complain(wrong.length > 1 ? `${wrong[0]} ${wrong.length - 1} more couldn't be added either.` : wrong[0]); else if (toastIs === 'busy') toast();
 }
 async function addUrl(url, p) {
   toast('Getting the picture…', null, 'busy');
   try {
     const { name } = await api('fetch', url), img = new Image(); img.src = '/images/' + name; await img.decode();
     toast(); put({ name, w: img.naturalWidth, h: img.naturalHeight }, p);
-  } catch (e) { toast(e.message); }
+  } catch (e) { complain(e.message); }
 }
 /** A data: address in a page can't be fetched under the page's own rules, so it's unpacked here. */
 const unpack = url => { const [head, body] = url.slice(5).split(/,(.*)/s), b = head.endsWith(';base64') ? atob(body) : decodeURIComponent(body); return new Blob([Uint8Array.from(b, c => c.charCodeAt(0))], { type: head.split(';')[0] }); };
@@ -562,13 +596,18 @@ const seg = (options, now, pick) => el('div', { class: 'seg' }, ...options.map((
 let win = null;
 function settingsPanel() {
   const b = board.bg, again = () => { background(); commit(); openPanel('settings'); };
-  const picture = () => choose(async ([f]) => { if (!f) return; try { const p = await keep(f); Object.assign(board.bg, { image: p.name, style: 'image' }); background(); commit(); if (panel === 'settings') openPanel('settings'); } catch (e) { toast(e.message); } }, false);
+  const picture = () => choose(async ([f]) => { if (!f) return; try { const p = await keep(f); Object.assign(board.bg, { image: p.name, style: 'image' }); background(); commit(); if (panel === 'settings') openPanel('settings'); } catch (e) { complain(e.message); } }, false);
   const see = el('output', { textContent: Math.round(b.opacity * 100) + '%' });
   const out = [el('h2', { textContent: 'Background' }), seg([['cork', 'Cork'], ['plain', 'Plain colour'], ['image', 'Picture']], b.style, k => { if (k === 'image' && !b.image) { picture(); return openPanel('settings'); } b.style = k; again(); })];
   if (b.style === 'image') out.push(el('div', { class: 'row' }, seg([['cover', 'Fill'], ['contain', 'Fit'], ['tile', 'Tile']], b.fit, k => { b.fit = k; background(); commit(); }), el('button', { class: 'plain', textContent: 'Choose another', onclick: picture })));
   const sw = colours(BOARDS, b.color, c => { b.color = c; background(); }, commit); sw.style.marginTop = '10px'; sw.style.gridTemplateColumns = 'repeat(13, 25px)'; sw.style.gap = '3px';
   if (b.style !== 'image' || b.fit === 'contain') out.push(sw);
   out.push(el('label', { class: 'row' }, 'Opacity', el('input', { type: 'range', min: 0, max: 100, value: b.opacity * 100, oninput: e => { b.opacity = e.target.value / 100; see.textContent = e.target.value + '%'; background(); }, onchange: commit }), see));
+  out.push(el('h2', { textContent: 'Border' }), seg([['none', 'None'], ['wood', 'Wood'], ['plain', 'Plain']], b.frame, k => { b.frame = k; again(); }));
+  if (b.frame !== 'none') {
+    const fc = colours(FRAMES, b.frameColor, c => { b.frameColor = c; background(); }, commit); fc.style.cssText = 'margin:10px 0;gap:3px;grid-template-columns:repeat(13,25px)';
+    out.push(fc, seg([[8, 'Thin'], [16, 'Medium'], [28, 'Wide']], b.frameWidth, k => { b.frameWidth = k; background(); commit(); }));
+  }
   if (win) {
     const s = win.screens, x0 = Math.min(...s.map(m => m.work.x)), y0 = Math.min(...s.map(m => m.work.y)), k = Math.min(360 / (Math.max(...s.map(m => m.work.x + m.work.w)) - x0), 70 / (Math.max(...s.map(m => m.work.y + m.work.h)) - y0));
     out.push(el('h2', { textContent: 'Where the board goes' }));
@@ -599,8 +638,9 @@ async function arrange(on) {
   win = await api('window');
   a.replaceChildren(el('div', {}, 'Drag to move the board. Pull an edge to resize it.', el('br'), el('button', { textContent: 'Done', onclick: () => arrange(false) })), ...Object.keys(ANGLE).map(h => { const b = el('b', { class: h }); b.dataset.h = h; return b; }));
 }
-$('#arrange').addEventListener('pointerdown', e => {
-  if (e.target.tagName === 'BUTTON' || e.button) return;
+for (const c of ['#arrange', '#edges', '#grip']) $(c).addEventListener('pointerdown', e => {
+  if (e.target.tagName === 'BUTTON' || e.button || !win) return;
+  e.preventDefault(); if (c !== '#arrange') { endEdit(); select(null); closePanel(); }
   const h = e.target.dataset.h || '', o = { ...win.at }, p = [e.screenX, e.screenY]; let now = o, wait = 0;
   const send = done => native({ do: 'bounds', at: now, done });
   drag(e, ev => {
@@ -618,7 +658,7 @@ $('#arrange').addEventListener('pointerdown', e => {
 
 // ---- messages, and keeping out of the way ----
 let toastIs = '', toastTimer = 0;
-const STAY = ['save', 'update', 'news'];
+const STAY = ['save', 'update', 'news', 'problem'];
 /** `buttons` is one or more of [text, what it does]. */
 function toast(text, buttons, kind = '') {
   clearTimeout(toastTimer); toastIs = text ? kind : ''; const t = $('#toast'); t.hidden = !text; if (!text) return;
@@ -663,10 +703,10 @@ addEventListener('resize', () => { rescale(); select(sel); });
 // ---- start ----
 const got = await api('board');
 board = got.board || fresh();
-board.strings ??= []; board.bg = { ...fresh().bg, ...board.bg };
+board.strings ??= []; board.bg = { ...fresh().bg, frame: 'none', ...board.bg };
 last = JSON.stringify(board);
 rescale(); render(); wake();
 if (!got.board) save();
 if (got.backup) toast('The last save was damaged, so this is the board from a little earlier.');
-win = await api('window');
+win = await api('window'); if (panel === 'settings') openPanel('settings');
 if (win.ready) window.onUpdate(); else if (win.news.length) showNews();

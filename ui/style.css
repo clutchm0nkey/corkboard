@@ -2,7 +2,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; user-select: none; font: 13px/1.35 "Segoe UI Variable Text", "Segoe UI", sans-serif; color: var(--text); cursor: default; }
-#bg, #look, #frame, #stage { position: absolute; inset: 0; }
+#bg, #look, #frame, #view { position: absolute; inset: 0; }
 #look.shade { box-shadow: inset 0 0 0 1px #0003, inset 0 2px 18px #0005; }
 #frame { border: var(--fw) solid var(--fc); pointer-events: none; box-shadow: inset 0 3px 12px #0007; }
 #frame.wood { border-color: color-mix(in srgb, var(--fc), #fff 14%) color-mix(in srgb, var(--fc), #000 10%) color-mix(in srgb, var(--fc), #000 24%) color-mix(in srgb, var(--fc), #fff 4%); }
@@ -10,7 +10,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
   --along: #0000 0 3px, #00000026 4px 5px, #0000 7px 11px, #ffffff17 12px 13px, #0000 15px 19px;
   background: repeating-linear-gradient(.15deg, var(--along)) top / 100% var(--fw) no-repeat, repeating-linear-gradient(-.15deg, var(--along)) bottom / 100% var(--fw) no-repeat, repeating-linear-gradient(90.15deg, var(--along)) left / var(--fw) 100% no-repeat, repeating-linear-gradient(89.85deg, var(--along)) right / var(--fw) 100% no-repeat;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
-#stage { transform-origin: 0 0; }
+#view { overflow: scroll; scrollbar-width: none; }
+#stage { position: relative; overflow: clip; }
+/* Once there's more than fits, things slide by under the border. */
+body.roomy #frame { z-index: 1; }
+.slide { position: fixed; z-index: 7; border-radius: 5px; background: var(--ink); opacity: .6; box-shadow: 0 0 0 1px #fff5; transition: opacity .25s; }
+.slide:hover, .slide:active { opacity: .95; }
+#across { height: 9px; } #down { width: 9px; }
+body.idle .slide, body.away .slide { opacity: 0; } body.arranging .slide { display: none; }
 body.drop #look { outline: 4px dashed var(--pin); outline-offset: -12px; }
 
 .item { position: absolute; left: 0; top: 0; cursor: grab; }
@@ -106,6 +113,7 @@ input[type=range] { flex: 1; accent-color: var(--pin); } input[type=checkbox] { 
 #strings .on .grab { opacity: 1; pointer-events: auto; }
 #grip { position: fixed; z-index: 9; top: 0; left: 50%; transform: translateX(-50%); width: 64px; height: 24px; display: grid; place-items: center; border-radius: 0 0 9px 9px; background: var(--ink); cursor: move; transition: opacity .25s; }
 #grip svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+body.pulling, body.pulling .item { cursor: grabbing; }
 #edges b { position: fixed; z-index: 8; }
 #edges [data-h=n], #edges [data-h=s] { left: 0; right: 0; height: 6px; cursor: ns-resize; } #edges [data-h=e], #edges [data-h=w] { top: 0; bottom: 0; width: 6px; cursor: ew-resize; }
 #edges [data-h=n], #edges [data-h^=n] { top: 0; } #edges [data-h^=s] { bottom: 0; } #edges [data-h$=w] { left: 0; } #edges [data-h$=e] { right: 0; }

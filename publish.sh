@@ -5,9 +5,9 @@ cd "$(dirname "$0")" || exit 1
 R=clutchm0nkey/corkboard; GH="/c/Program Files/GitHub CLI/gh.exe"
 V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1); Z=dist/Corkboard-$V.zip; L=target/logs; mkdir -p $L
 grep -qx "version=$V" dist/latest.txt && [ -f "$Z" ] && dist/Corkboard/Corkboard.exe --is-version "$V" && cmp -s dist/corkboard.exe dist/Corkboard/Corkboard.exe || { echo "Run package.sh first: dist doesn't hold version $V."; exit 1; }
-P=""; for s in notes board update more; do node tests/$s.mjs dist/Corkboard/Corkboard.exe target/ui > $L/pkg-$s.log 2>&1 & P="$P $!"; done
+P=""; for s in notes board update more scroll; do node tests/$s.mjs dist/Corkboard/Corkboard.exe target/ui > $L/pkg-$s.log 2>&1 & P="$P $!"; done
 bad=0; for p in $P; do wait $p || bad=1; done
-for s in notes board update more; do echo "$s: $(grep -c '^ok' $L/pkg-$s.log) ok"; grep -v '^ok' $L/pkg-$s.log; done
+for s in notes board update more scroll; do echo "$s: $(grep -c '^ok' $L/pkg-$s.log) ok"; grep -v '^ok' $L/pkg-$s.log; done
 [ $bad = 0 ] || { echo "Not published: a test failed."; exit 1; }
 [ "$1" = --test-only ] && exit 0
 GH_TOKEN=$("$GH" auth token --user clutchm0nkey) || exit 1; export GH_TOKEN

@@ -36,6 +36,7 @@ itself. Your board stays on your own PC, with no account, no advertising and no 
 | 🧵 **String** | Tie things together, or run it anywhere on the board. It follows when you move what it's tied to |
 | 🎨 **Your own look** | Cork in any colour, a plain colour or your own picture, as solid or see-through as you like, with a border in wood or plain colour |
 | 🖥️ **Your own size** | Fill a screen, leave room for your desktop icons, or pull the edges to any size you want |
+| ↔️ **Room to grow** | Long notes and big collages can run past the window, down or sideways. Just scroll |
 | 💾 **Saves itself** | Every change is kept, with a backup copy, and Ctrl+Z takes back a mistake |
 | 🔄 **Stays up to date** | Installs new versions by itself, and asks before it restarts |
 

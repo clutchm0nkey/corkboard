@@ -24,6 +24,8 @@ USING IT
   - String: press String, then click where it starts and ends: on a picture, a note, a pin or
     the board itself. Click a string to drag its ends.
   - Delete removes what's selected. Ctrl+Z undoes. Ctrl+D makes a copy.
+  - The board can be larger than its window. Scroll with the mouse wheel (hold Shift to go
+    sideways), or drag an empty part of the board. Drag something to the edge for more room.
   - Pull the board's edges to resize it. Drag the handle at the top to move it.
   - Board: colour, border, background picture, opacity, which screen, and how much of it.
     "Leave room for icons" keeps the first column of desktop icons clear.

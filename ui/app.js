@@ -37,7 +37,7 @@ const fresh = () => {
   };
 };
 
-let board, scale = 1, sel = null, editing = null, stringing = null, range = null;
+let board, sel = null, editing = null, stringing = null, range = null;
 const nodes = new Map(), lines = new Map();
 const get = i => board.items.find(x => x.id === i);
 const isString = i => board.strings.find(x => x.id === i);
@@ -54,6 +54,7 @@ function flush() {
 }
 /** Call after each finished change: it can then be undone, and gets saved. */
 function commit() {
+  fit();
   const now = JSON.stringify(board);
   if (now === last) return;
   undo.push(last); if (undo.length > 100) undo.shift();
@@ -71,7 +72,12 @@ window.onClosing = () => leave('quit');
 // ---- geometry ----
 const rad = r => r * Math.PI / 180;
 const turn = (x, y, r) => { const c = Math.cos(rad(r)), s = Math.sin(rad(r)); return [x * c - y * s, x * s + y * c]; };
-const at = e => ({ x: e.clientX / scale, y: e.clientY / scale });
+const view = $('#view');
+const at = e => ({ x: e.clientX + view.scrollLeft, y: e.clientY + view.scrollTop });
+/** The part of the board that's in the window now. */
+const seen = () => ({ l: view.scrollLeft, t: view.scrollTop, r: view.scrollLeft + innerWidth, b: view.scrollTop + innerHeight });
+/** Where the pointer is, or the nearest spot in the window when it has gone past the edge. */
+const inside = e => { const p = at(e), s = seen(); return { x: clamp(p.x, s.l + 2, s.r - 2), y: clamp(p.y, s.t + 2, s.b - 2) }; };
 /** A point given as a share of an item's width and height, on the board. */
 const spot = (i, u, v) => { const [dx, dy] = turn((u - .5) * i.w, (v - .5) * i.h, i.r); return [i.x + dx, i.y + dy]; };
 const share = (i, x, y) => { const [dx, dy] = turn(x - i.x, y - i.y, -i.r); return [dx / i.w + .5, dy / i.h + .5]; };
@@ -80,14 +86,35 @@ const riders = i => { const out = [], look = p => board.items.forEach(k => { if 
 /** Where a string's end is: tied to an item, or put on the board itself. */
 const tip = e => { if (!e.id) return [e.x, e.y]; const i = get(e.id); return i && spot(i, e.u, e.v); };
 const loose = () => board.strings.flatMap(s => [s.a, s.b]).filter(e => !e.id);
-/** A smaller window (say, a laptop off its dock) shows the whole layout smaller, and changes nothing. */
-function rescale() {
-  const fit = (x, y) => Math.min(1, innerWidth / x, innerHeight / y), most = f => Math.max(20, ...board.items.map(f), ...loose().map(e => f({ ...e, w: 0, h: 0, r: 0 })));
-  scale = fit(most(i => i.x + 20), most(i => i.y + 20));
-  // Things may hang over the edge where someone put them there, but not because the board shrank.
-  if (scale < 1) scale = fit(most(i => Math.max(...[0, 1].flatMap(u => [0, 1].map(v => spot(i, u, v)[0]))) + 10), most(i => Math.max(...[0, 1].flatMap(u => [0, 1].map(v => spot(i, u, v)[1]))) + 10));
-  $('#stage').style.transform = `scale(${scale})`;
+const FARTHEST = 30000, MARGIN = 110;
+/** Room made while something is being dragged past the edge. */
+let room = { w: 0, h: 0 };
+/** Makes the board as large as the window, or as what's on it. Empty room stays while it's in the
+ * window, or the view would jump; `tight` takes it away all the same. */
+function fit(tight) {
+  let w = 0, h = 0;
+  for (const i of board.items) for (const u of [0, 1]) for (const v of [0, 1]) { const [x, y] = spot(i, u, v); w = Math.max(w, x); h = Math.max(h, y); }
+  for (const e of loose()) { w = Math.max(w, e.x + 6); h = Math.max(h, e.y + 6); }
+  const size = (need, held, win, now) => Math.min(FARTHEST, Math.max(win + (tight ? 0 : now), held, need > win ? need + MARGIN : 0)), s = $('#stage').style;
+  s.width = size(w, room.w, innerWidth, view.scrollLeft) + 'px'; s.height = size(h, room.h, innerHeight, view.scrollTop) + 'px';
+  slides();
 }
+/** The bars that show where in the board the window is, just inside the border. */
+function slides() {
+  const gap = Math.max(9, $('#frame').hidden ? 0 : +board.bg.frameWidth + 3), st = $('#stage');
+  const one = (bar, have, all, now, from, len, edge) => {
+    bar.hidden = all <= have + 1; if (bar.hidden) return false;
+    const track = have - gap * 2 - 14, l = Math.max(36, track * have / all);
+    bar.style[len] = l + 'px'; bar.style[from] = gap + (track - l) * now / (all - have) + 'px'; bar.style[edge] = gap + 'px';
+    return true;
+  };
+  const a = one($('#across'), innerWidth, st.offsetWidth, view.scrollLeft, 'left', 'width', 'bottom'), d = one($('#down'), innerHeight, st.offsetHeight, view.scrollTop, 'top', 'height', 'right');
+  document.body.classList.toggle('roomy', a || d);
+  // Cork moves with what's pinned to it. A picture that fills the window stays put.
+  const b = board.bg, x = -view.scrollLeft, y = -view.scrollTop;
+  $('#look').style.backgroundPosition = b.style === 'cork' ? `${x}px ${y}px` : b.style === 'image' && b.fit === 'tile' ? `calc(50% + ${x}px) calc(50% + ${y}px)` : 'center';
+}
+view.addEventListener('scroll', () => { fit(); closePop(); if (sel) placeCtx(); });
 
 // ---- drawing ----
 function background() {
@@ -97,6 +124,7 @@ function background() {
   look.style.background = b.style === 'image' && b.image ? `${b.color} url(/images/${b.image}) center / ${b.fit === 'tile' ? 'auto' : b.fit} ${b.fit === 'tile' ? 'repeat' : 'no-repeat'}` : b.style === 'cork' ? `${b.color} url(${cork()})` : b.color;
   const f = $('#frame'); f.hidden = !['wood', 'plain'].includes(b.frame); f.className = b.frame;
   f.style.setProperty('--fc', b.frameColor); f.style.setProperty('--fw', clamp(+b.frameWidth || 0, 0, 80) + 'px');
+  slides();
 }
 let corkUrl;
 /** Specks of light and dark, see-through, so that the board's colour shows. */
@@ -197,7 +225,7 @@ function render() {
   background();
   for (const k of nodes.keys()) if (!get(k)) nodes.delete(k);
   sync($('#items'), board.items.map(paint));
-  paintStrings(); select(sel);
+  paintStrings(); fit(); select(sel);
 }
 
 // ---- selection ----
@@ -228,9 +256,10 @@ function placeCtx() {
     const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
     x = (p[0] + q[0]) / 2; bottom = Math.max((p[1] + q[1]) / 2 + d * s.slack / 2, d < 260 ? Math.max(p[1], q[1]) : 0) + 16; top = bottom - 44;
   }
-  const w = c.offsetWidth, h = c.offsetHeight, above = top * scale - h;
-  c.style.left = clamp(x * scale - w / 2, 8, Math.max(8, innerWidth - w - 8)) + 'px';
-  c.style.top = clamp(above >= 8 ? above : bottom * scale, 8, innerHeight - h - 8) + 'px';
+  const w = c.offsetWidth, h = c.offsetHeight, s0 = seen(), above = top - s0.t - h, below = bottom - s0.t;
+  c.style.left = clamp(x - s0.l - w / 2, 8, Math.max(8, innerWidth - w - 8)) + 'px';
+  // Beside a note taller than the window there's only the top, where it covers least, and not the buttons below.
+  c.style.top = (above >= 8 && above < innerHeight - h - 8 ? above : below >= 8 && below + h < innerHeight - 70 ? below : 8) + 'px';
 }
 
 function front(i) { const g = [i, ...board.items.filter(k => riders(i).includes(k))]; board.items = [...board.items.filter(k => !g.includes(k)), ...g]; }
@@ -263,7 +292,7 @@ function duplicate(i) {
   out.forEach(c => { if (map.has(c.on)) c.on = map.get(c.on); });
   endEdit(); board.items.push(...out); render(); select(out[0].id); commit();
 }
-const middle = () => { let x = innerWidth / 2 / scale, y = innerHeight * .42 / scale; while (board.items.some(i => Math.hypot(i.x - x, i.y - y) < 12)) { x += 26; y += 22; } return { x, y }; };
+const middle = () => { const s = seen(); let x = s.l + innerWidth / 2, y = s.t + innerHeight * .42; while (board.items.some(i => Math.hypot(i.x - x, i.y - y) < 12)) { x += 26; y += 22; } return { x, y }; };
 function newNote(p = middle()) {
   const n = board.items.filter(i => i.type === 'note').length % 6;
   const i = add({ type: 'note', x: p.x, y: p.y, w: 230, h: 200, r: 0, paper: PAPERS[n], edge: EDGES[n], bw: 2, html: '' });
@@ -294,14 +323,22 @@ function typed(i) {
   sized(t);
   if (t.innerHTML === '<br>') t.innerHTML = '';
   n.html = t.innerHTML; nodes.get(i).dataset.html = n.html;
-  grow(n); save(); showState();
+  grow(n); follow(); save(); showState();
 }
 /** Makes a note taller as it fills, keeping its top where it is. */
 function grow(n) {
   const t = textOf(n.id), more = t.scrollHeight - t.clientHeight;
-  if (more <= 0 || n.h > 700) return;
+  if (more <= 0 || n.y + n.h / 2 > FARTHEST - 200) return;
   const [dx, dy] = turn(0, more / 2, n.r);
-  n.h += more; n.x += dx; n.y += dy; paint(n); paintStrings(); select(n.id);
+  n.h += more; n.x += dx; n.y += dy; paint(n); paintStrings(); fit(); select(n.id);
+}
+/** Keeps what's being written in the window, clear of the buttons. */
+function follow() {
+  const s = getSelection(); if (!s.rangeCount) return;
+  let b = s.getRangeAt(0).getBoundingClientRect();
+  if (!b.height) { const a = s.anchorNode; b = (a.nodeType === 1 ? a.childNodes[s.anchorOffset - 1] ?? a : a.parentElement).getBoundingClientRect?.() ?? a.getBoundingClientRect(); }
+  const past = (lo, hi, a, z) => z > hi ? z - hi : a < lo ? a - lo : 0;
+  view.scrollBy(past(30, innerWidth - 40, b.right - 2, b.right), past(60, innerHeight - 90, b.bottom - 20, b.bottom));
 }
 let px = 20;
 /** The browser only knows seven sizes, so 7 is used as a marker and swapped for the real one. */
@@ -401,12 +438,25 @@ for (const c of ['#ctx', '#pop', '#bar', '#panel', '#toast']) $(c).addEventListe
 for (const c of ['#ctx', '#pop']) $(c).addEventListener('mousedown', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
 
 // ---- pointer ----
-function drag(e, move, end) {
+/** Speed, in dots a frame, for a pointer this near an edge. */
+const push = (v, far) => v > far - 26 ? Math.min(22, (v - far + 26) * .7) : v < 26 ? -Math.min(22, (26 - v) * .7) : 0;
+/** `far`: scrolls, and makes room, while the pointer is held at the window's edge. */
+function drag(e, move, end, far = false) {
   const stage = document.documentElement; let moved = false;
-  try { stage.setPointerCapture(e.pointerId); } catch {}
   const start = [e.clientX, e.clientY];
-  const go = ev => { if (ev.pointerId !== e.pointerId || !moved && Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) < 4) return; moved = true; move(ev); };
-  const stop = ev => { if (ev.pointerId !== e.pointerId) return; for (const [k, f] of [['pointermove', go], ['pointerup', stop], ['pointercancel', stop]]) removeEventListener(k, f); end(moved, ev); };
+  const go = ev => { if (ev.pointerId !== e.pointerId || !moved && Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) < 4) return;
+    // Only now: a captured pointer takes clicks and double-clicks away from what's under it.
+    if (!moved) try { stage.setPointerCapture(e.pointerId); } catch {}
+    moved = true; latest = ev; move(ev); if (far && !timer) timer = requestAnimationFrame(creep); };
+  let latest = null, timer = 0;
+  const creep = () => {
+    timer = 0; const dx = push(latest.clientX, innerWidth), dy = push(latest.clientY, innerHeight), x = view.scrollLeft, y = view.scrollTop;
+    if (!dx && !dy) return;
+    room = { w: dx > 0 ? x + innerWidth + dx : room.w, h: dy > 0 ? y + innerHeight + dy : room.h }; fit();
+    view.scrollBy(dx, dy);
+    if (view.scrollLeft !== x || view.scrollTop !== y) { move(latest); timer = requestAnimationFrame(creep); }
+  };
+  const stop = ev => { if (ev.pointerId !== e.pointerId) return; for (const [k, f] of [['pointermove', go], ['pointerup', stop], ['pointercancel', stop]]) removeEventListener(k, f); cancelAnimationFrame(timer); end(moved, ev); room = { w: 0, h: 0 }; if (far) fit(); };
   addEventListener('pointermove', go); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
 }
 /** Whatever is stuck to an item keeps its place on it. */
@@ -419,13 +469,13 @@ function moveItem(e, i) {
   if (!wasEditing) endEdit();
   if (sel !== i.id) select(i.id);
   drag(e, ev => {
-    const q = at(ev);
-    i.x = clamp(from[0] + q.x - p.x, 20, innerWidth / scale - 20); i.y = clamp(from[1] + q.y - p.y, 20, innerHeight / scale - 20);
+    const q = inside(ev);
+    i.x = Math.max(20, from[0] + q.x - p.x); i.y = Math.max(20, from[1] + q.y - p.y);
     follow(); paint(i); paintStrings(); select(i.id);
   }, (moved, ev) => {
     if (moved) { front(i); stick(i); render(); if (!wasEditing) commit(); else save(); }
     else if (i.type === 'note' && !wasEditing) edit(i.id, ev);
-  });
+  }, true);
 }
 function resize(e, i, h) {
   const p = at(e), o = { ...i }, follow = carry(i);
@@ -438,13 +488,13 @@ function resize(e, i, h) {
   const keep = sx && sy && i.type !== 'note', min = i.type === 'sticker' ? 14 : i.type === 'note' ? 80 : 40;
   const [ax, ay] = spot(o, .5 - sx / 2, .5 - sy / 2);
   drag(e, ev => {
-    const q = at(ev), [dx, dy] = turn(q.x - p.x, q.y - p.y, -o.r);
+    const q = inside(ev), [dx, dy] = turn(q.x - p.x, q.y - p.y, -o.r);
     let w = o.w + dx * sx, ht = o.h + dy * sy;
     if (keep) { const k = Math.max((w / o.w * o.w ** 2 + ht / o.h * o.h ** 2) / (o.w ** 2 + o.h ** 2), min / Math.min(o.w, o.h)); w = o.w * k; ht = o.h * k; }
     i.w = Math.max(min, w); i.h = Math.max(min, ht);
     const [cx, cy] = turn(sx * i.w / 2, sy * i.h / 2, o.r); i.x = ax + cx; i.y = ay + cy;
     follow(); paint(i); paintStrings(); select(i.id);
-  }, () => { if (!editing) commit(); else save(); });
+  }, () => { if (!editing) commit(); else save(); }, true);
 }
 const itemAt = e => { const n = document.elementsFromPoint(e.clientX, e.clientY).map(k => k.closest?.('.item')).find(Boolean); return n && get(n.dataset.id); };
 
@@ -455,11 +505,16 @@ $('#stage').addEventListener('pointerdown', e => {
   const h = e.target.dataset?.h; if (h && get(sel)) { e.preventDefault(); return resize(e, get(sel), h); }
   const s = e.target.closest('#strings g'); if (s) { endEdit(); if (e.target.dataset.end) return moveEnd(e, isString(s.dataset.id), e.target.dataset.end); return select(s.dataset.id); }
   const n = e.target.closest('.item');
-  if (!n) { endEdit(); return select(null); }
+  if (!n) {
+    endEdit(); select(null); const x = view.scrollLeft, y = view.scrollTop;
+    // Pulling the empty board along, when there's more of it than fits.
+    if (document.body.classList.contains('roomy')) drag(e, ev => { document.body.classList.add('pulling'); view.scrollTo(x + e.clientX - ev.clientX, y + e.clientY - ev.clientY); }, () => document.body.classList.remove('pulling'));
+    return;
+  }
   if (editing === n.dataset.id && e.target.closest('.text')) return;
   e.preventDefault(); moveItem(e, get(n.dataset.id));
 });
-$('#stage').addEventListener('dblclick', e => { if (!stringing && !e.target.closest('.item, #sel, #strings g')) { const p = at(e); newNote({ x: clamp(p.x, 115, innerWidth / scale - 115), y: p.y + 70 }); } });
+$('#stage').addEventListener('dblclick', e => { if (!stringing && !e.target.closest('.item, #sel, #strings g')) { const p = at(e); newNote({ x: Math.max(115, Math.min(p.x, seen().r - 115)), y: p.y + 70 }); } });
 
 // ---- strings ----
 const stringStyle = { color: '#c9302c', w: 3, slack: .14 };
@@ -473,25 +528,26 @@ function pull(e) {
   e.preventDefault(); const i = itemAt(e), p = at(e);
   if (stringing.from) { if (apart(end(i, p), stringing.from)) tie(end(i, p)); return; }
   stringing.from = end(i, p); stringing.a = tip(stringing.from); stringing.b = [p.x, p.y]; paintStrings();
-  drag(e, () => {}, (moved, ev) => { if (!moved || !stringing?.from) return; const b = end(itemAt(ev), at(ev)); if (apart(b, stringing.from)) tie(b); });
+  drag(e, reach, (moved, ev) => { if (!moved || !stringing?.from) return; const b = end(itemAt(ev), inside(ev)); if (apart(b, stringing.from)) tie(b); }, true);
 }
 /** Two ends too close together would make a string nobody could see or pick up again. */
 const apart = (a, b) => { const p = tip(a), q = tip(b); return Math.hypot(p[0] - q[0], p[1] - q[1]) > 12; };
 /** Drags one end of a string somewhere else: onto something, or onto the board. */
 function moveEnd(e, s, which) {
   e.preventDefault(); const before = s[which]; select(s.id);
-  drag(e, ev => { const p = at(ev); s[which] = { x: clamp(p.x, 2, innerWidth / scale - 2), y: clamp(p.y, 2, innerHeight / scale - 2) }; paintStrings(); placeCtx(); }, (moved, ev) => {
+  drag(e, ev => { s[which] = inside(ev); paintStrings(); placeCtx(); }, (moved, ev) => {
     if (!moved) return;
     const i = itemAt(ev); if (i) s[which] = end(i, at(ev));
     if (!apart(s.a, s.b)) s[which] = before;
     paintStrings(); placeCtx(); commit();
-  });
+  }, true);
 }
 function tie(b) {
   const s = { id: id(), a: stringing.from, b, ...stringStyle };
   board.strings.push(s); string(false); select(s.id); commit();
 }
-addEventListener('pointermove', e => { if (stringing?.from) { const p = at(e); stringing.b = [p.x, p.y]; paintStrings(); } });
+function reach(e) { if (stringing?.from) { const p = inside(e); stringing.b = [p.x, p.y]; paintStrings(); } }
+addEventListener('pointermove', reach);
 
 // ---- pictures ----
 const BIG = 2560;
@@ -523,8 +579,8 @@ async function prepare(blob) {
 }
 async function keep(blob) { const p = await prepare(blob); return { ...p, name: (await api('picture', p.blob)).name }; }
 function put({ name, w, h }, p) {
-  const k = Math.min(1, 340 / w, 340 / h);
-  return add({ type: 'image', src: name, x: clamp(p.x, 20, innerWidth / scale - 20), y: clamp(p.y, 20, innerHeight / scale - 20), w: Math.max(40, w * k), h: Math.max(40, h * k), r: 0, frame: 'none' });
+  const k = Math.min(1, 340 / w, 340 / h), s = seen();
+  return add({ type: 'image', src: name, x: clamp(p.x, s.l + 20, s.r - 20), y: clamp(p.y, s.t + 20, s.b - 20), w: Math.max(40, w * k), h: Math.max(40, h * k), r: 0, frame: 'none' });
 }
 /** Stays until it's read: someone dragging a file in is looking at another window. */
 const complain = text => toast(text, ['OK', () => {}], 'problem');
@@ -576,6 +632,8 @@ addEventListener('keydown', e => {
   if (ctrl && k === 'y') { e.preventDefault(); return step(redo, undo); }
   const i = get(sel);
   if (sel && (k === 'delete' || k === 'backspace')) { e.preventDefault(); return remove(sel); }
+  const page = { arrowleft: [-60, 0], arrowright: [60, 0], arrowup: [0, -60], arrowdown: [0, 60], pageup: [0, 80 - innerHeight], pagedown: [0, innerHeight - 80], home: [-FARTHEST, -FARTHEST], end: [0, FARTHEST] }[k];
+  if (page && (!i || !k.startsWith('arrow')) && !panel) { e.preventDefault(); return view.scrollBy(...page); }
   if (!i) return;
   if (ctrl && k === 'd') { e.preventDefault(); return duplicate(i); }
   if (ctrl && i.type === 'note' && 'biu'.includes(k)) { e.preventDefault(); return format({ b: 'bold', i: 'italic', u: 'underline' }[k]); }
@@ -702,14 +760,20 @@ let leaving = 0;
 const away = on => { clearTimeout(leaving); if (!on) return document.body.classList.remove('away'); leaving = setTimeout(() => { if (!document.hasFocus() && document.activeElement?.type !== 'color') document.body.classList.add('away'); }, 400); };
 addEventListener('blur', () => { flush(); away(true); });
 addEventListener('focus', () => away(false)); addEventListener('pointerdown', () => away(false), true); addEventListener('pointermove', () => { if (!sel) away(false); });
-addEventListener('resize', () => { rescale(); select(sel); });
+addEventListener('resize', () => { fit(true); select(sel); });
+addEventListener('wheel', wake, { passive: true });
+for (const [q, side, size, way, from] of [['#across', 'scrollLeft', 'offsetWidth', 'clientX', 'innerWidth'], ['#down', 'scrollTop', 'offsetHeight', 'clientY', 'innerHeight']]) $(q).addEventListener('pointerdown', e => {
+  if (e.button) return;
+  e.preventDefault(); const was = view[side], all = $('#stage')[size], have = window[from], bar = $(q), gap = parseFloat(bar.style[side === 'scrollLeft' ? 'bottom' : 'right']), track = have - gap * 2 - 14 - bar[size];
+  drag(e, ev => { view[side] = was + (ev[way] - e[way]) * (all - have) / Math.max(1, track); }, () => {});
+});
 
 // ---- start ----
 const got = await api('board');
 board = got.board || fresh();
 board.strings ??= []; board.bg = { ...fresh().bg, frame: 'none', ...board.bg };
 last = JSON.stringify(board);
-rescale(); render(); wake();
+render(); wake();
 if (!got.board) save();
 if (got.backup) toast('The last save was damaged, so this is the board from a little earlier.');
 win = await api('window'); if (panel === 'settings') openPanel('settings');

@@ -75,7 +75,7 @@ await run(async first => {
   check('opacity and colour', await eventually(() => saved().bg.opacity === .35 && saved().bg.color === '#4a6fa0') && await js(`return document.querySelector('#look').style.opacity`) === '0.35', saved().bg);
   check('the pictures stay solid', await js(`return getComputedStyle(document.querySelector('.image')).opacity`) === '1');
   await js(`ipc.postMessage(JSON.stringify({do:'bounds',at:{x:200,y:100,w:900,h:600},done:true}))`);
-  check('the board can be made smaller, and its contents fit', await until(`innerWidth < ${W} && [...document.querySelectorAll('.item')].every(n=>{const r=n.getBoundingClientRect();return r.right<=innerWidth&&r.bottom<=innerHeight})`), await js('return [innerWidth,innerHeight]'));
+  check('the board can be made smaller, and scrolls to the rest', await until(`innerWidth === 900 && document.querySelector('#stage').offsetWidth > 1500 && !document.querySelector('#across').hidden`), await js('return [innerWidth,innerHeight]'));
   await sleep(300); await shot('6-small');
   await js(`ipc.postMessage(JSON.stringify({do:'place',screen:'',mode:'icons'}))`);
   check('room for icons', await until(`innerWidth === ${W - 112}`), await js('return innerWidth'));

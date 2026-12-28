@@ -1,0 +1,40 @@
+CORKBOARD
+=========
+
+A cork board that sits on your desktop, behind all your other apps.
+It needs Windows 10 or 11, 64-bit.
+
+START
+  1. Right-click the zip file and choose "Extract All". Don't start Corkboard from inside
+     the zip.
+  2. Open the Corkboard folder and double-click Corkboard.exe.
+     It installs itself, adds itself to the Start menu, and opens whenever your PC turns on.
+     After that you can delete the folder and the zip.
+
+  Windows may say it doesn't know who made this program, because it isn't signed yet. Only
+  continue if you got it from someone you know.
+
+USING IT
+  - Pictures: drag them in from a folder or a web page, paste them, or use Picture.
+  - Notes: double-click the board, or use Note. Click a note to write on it; drag to move it.
+  - Move the mouse over the board to see its buttons. Click anything to change it.
+  - Corners resize. The red dot turns. The edges of a picture crop it.
+  - Pins and stickers move along with whatever you put them on.
+  - String: press String, then click the two things to connect.
+  - Delete removes what's selected. Ctrl+Z undoes. Ctrl+D makes a copy.
+  - Board: colour, background picture, opacity, which screen, and how much of it.
+    "Leave room for icons" keeps the first column of desktop icons clear.
+
+  To see the board, press Windows+D, or click its icon by the clock to bring it forward.
+  Everything is saved automatically.
+
+UPDATING
+  Start the new Corkboard.exe. It replaces the old one and keeps your board.
+
+REMOVING IT
+  1. Press Board and untick "Open when my PC turns on".
+  2. Right-click the icon by the clock and choose Exit.
+  3. Press Windows+R, type %LOCALAPPDATA%\Programs and delete the Corkboard folder there.
+     Delete Corkboard from the Start menu too.
+  4. To delete your board and its pictures as well: press Windows+R, type %LOCALAPPDATA% and
+     delete the Corkboard folder there.

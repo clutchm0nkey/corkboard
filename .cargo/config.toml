@@ -1,0 +1,5 @@
+# The GNU toolchain has no assembler, which its own dlltool needs, so tools/dlltool.exe is
+# rustup's llvm-ar under another name. GNU ld mishandles the import libraries that makes (the
+# program crashes at start), so tools/ld.exe is rustup's LLD. setup.ps1 creates both.
+[build]
+rustflags = ["-Cdlltool=C:/myworkbench/corkboard/tools/dlltool.exe", "-Clink-arg=-BC:/myworkbench/corkboard/tools/"]

@@ -162,7 +162,7 @@ function build(i) {
   if (i.type === 'note') n.append(el('div', { class: 'text', spellcheck: false, oninput: () => typed(i.id) }));
   return n;
 }
-const ALLOWED = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'SPAN', 'FONT', 'BR', 'DIV', 'P']);
+const ALLOWED = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'SPAN', 'FONT', 'BR', 'DIV', 'P', 'UL', 'OL', 'LI']);
 /** The board's file could have been edited, or come from someone else. */
 function clean(html) {
   const t = document.createElement('template'); t.innerHTML = html;
@@ -381,7 +381,7 @@ function endEdit() {
 function typed(i) {
   const n = get(i), t = textOf(i);
   if (!n) return;
-  sized(t);
+  sized(t); marks(t);
   if (t.innerHTML === '<br>') t.innerHTML = '';
   n.html = t.innerHTML; nodes.get(i).dataset.html = n.html;
   grow(n); follow(); save(); showState();
@@ -404,6 +404,20 @@ function follow() {
 let px = 20;
 /** The browser only knows seven sizes, so 7 is used as a marker and swapped for the real one. */
 function sized(t) { for (const f of t.querySelectorAll('font[size="7"]')) { f.style.fontSize = px + 'px'; f.removeAttribute('size'); f.querySelectorAll('[style*="font-size"]').forEach(k => { k.style.fontSize = ''; }); } }
+/** Bullets and numbers look like the words they stand by, and long numbers get the room they need. */
+function marks(t) {
+  const put = (n, k, v) => { if (n.style.getPropertyValue(k) !== v) n.style.setProperty(k, v); };
+  for (const list of t.querySelectorAll('ul, ol')) {
+    const items = [...list.children].filter(k => k.tagName === 'LI'); let widest = 0;
+    for (const li of items) {
+      const c = getComputedStyle(first(li)?.parentElement ?? li), z = Math.round(parseFloat(c.fontSize)); widest = Math.max(widest, z);
+      put(li, '--mark', z + 'px'); put(li, '--ink', c.color); put(li, '--heavy', c.fontWeight);
+    }
+    if (items.length) put(list, 'padding-left', Math.round(widest * (list.tagName === 'OL' ? .75 + .7 * String(items.length).length : 1.1)) + 'px');
+  }
+}
+/** The first words in something. */
+const first = n => { const k = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let x; while ((x = k.nextNode())) if (x.data.trim()) return x; return null; };
 function format(cmd, value) {
   const i = get(sel); if (i?.type !== 'note') return;
   const whole = !editing, t = textOf(i.id), s = getSelection();
@@ -412,7 +426,7 @@ function format(cmd, value) {
   if (cmd === 'fontSize') { px = value; value = 7; }
   document.execCommand('styleWithCSS', false, cmd !== 'fontSize');
   document.execCommand(cmd, false, value);
-  sized(t);
+  sized(t); marks(t);
   i.html = nodes.get(i.id).dataset.html = t.innerHTML;
   showState();
   if (whole) { t.contentEditable = false; t.blur(); s.removeAllRanges(); grow(i); commit(); } else { grow(i); save(); }
@@ -422,11 +436,12 @@ function showState() {
   const s = getSelection();
   let n = editing && s.rangeCount ? s.getRangeAt(0).startContainer : t.querySelector('*') || t;
   if (n.nodeType === 1 && n.childNodes.length && editing) n = n.childNodes[Math.min(s.getRangeAt(0).startOffset, n.childNodes.length - 1)];
+  if (/^(UL|OL|LI)$/.test(n.tagName)) n = first(n) ?? n;
   if (n.nodeType !== 1) n = n.parentElement;
   if (!t.contains(n)) n = t;
   const c = getComputedStyle(n), ctx = $('#ctx');
   const deco = w => { for (let k = n; k && t.contains(k); k = k.parentElement) if (getComputedStyle(k).textDecorationLine.includes(w)) return true; return false; };
-  const on = editing ? k => document.queryCommandState(k) : k => ({ bold: +c.fontWeight >= 600, italic: c.fontStyle === 'italic', underline: deco('underline'), strikeThrough: deco('line-through') })[k];
+  const on = editing ? k => document.queryCommandState(k) : k => ({ bold: +c.fontWeight >= 600, italic: c.fontStyle === 'italic', underline: deco('underline'), strikeThrough: deco('line-through'), insertUnorderedList: n.closest('ul, ol')?.tagName === 'UL', insertOrderedList: n.closest('ul, ol')?.tagName === 'OL' })[k];
   for (const b of ctx.querySelectorAll('[data-cmd]')) b.setAttribute('aria-pressed', on(b.dataset.cmd));
   const font = c.fontFamily.split(',')[0].replace(/["']/g, '');
   const f = ctx.querySelector('.font'); if (!f) return;
@@ -443,6 +458,7 @@ document.addEventListener('selectionchange', () => {
 // ---- the bar over the selected thing ----
 const act = (title, body, fn, more = {}) => el('button', { title, 'aria-label': title, onclick: fn, ...more }, body);
 const dot = (color, ring) => el('span', { class: ring ? 'dot ring' : 'dot', style: ring ? `--c:${color}` : `background:${color}` });
+const BULLETS = '<path d="M9.5 6H20M9.5 12H20M9.5 18H20M4.5 6h.01M4.5 12h.01M4.5 18h.01"/><g fill="currentColor"><circle cx="4.5" cy="6" r=".9"/><circle cx="4.5" cy="12" r=".9"/><circle cx="4.5" cy="18" r=".9"/></g>', NUMBERS = '<path d="M10.5 6H20M10.5 12H20M10.5 18H20M3.8 5.2 5.4 4v5M3.6 15.3c.5-1.3 2.9-1.1 2.7.4-.1 1-1.7 1.9-2.7 3.3h2.9"/>';
 const TRASH = '<path d="M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13M10.5 11v5.500M13.5 11v5.5"/>', COPY = '<rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V4H4v12h4"/>', FRONT = '<path d="M12 20V5M6 11l6-6 6 6"/>', BACK = '<path d="M12 4v15M6 13l6 6 6-6"/>';
 function colours(list, now, pick, done) {
   const input = el('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(now) ? now : '#888888', title: 'Any colour', 'aria-label': 'Any colour', oninput: e => pick(e.target.value), onchange: () => done?.() });
@@ -468,7 +484,7 @@ function buildCtx() {
     const size = act('Text size', '20', () => openPop(size, () => el('div', { class: 'list', style: 'min-width:60px' }, ...SIZES.map(z => el('button', { textContent: z, onclick: () => { format('fontSize', z); closePop(); } })))), { class: 'size' });
     const ink = act('Text colour', dot('#000'), () => openPop(ink, () => colours(INKS, '', c => { format('foreColor', c); ink.firstChild.style.background = c; }, () => { if (!editing) commit(); })), { class: 'ink' });
     const near = d => () => format('fontSize', (d > 0 ? SIZES.find(z => z > px) : SIZES.findLast(z => z < px)) ?? px);
-    out.push(font, act('Smaller text', '−', near(-1)), size, act('Larger text', '+', near(1)), line(), cmd('bold', 'bold', 'B', 'Bold (Ctrl+B)'), cmd('italic', 'italic', 'I', 'Italic (Ctrl+I)'), cmd('underline', 'underline', 'U', 'Underline (Ctrl+U)'), cmd('strikeThrough', 'strike', 'S', 'Strike through'), ink, line(), colourButton('Paper colour', 'paper', PAPERS), colourButton('Border', 'edge', EDGES, true), line());
+    out.push(font, act('Smaller text', '−', near(-1)), size, act('Larger text', '+', near(1)), line(), cmd('bold', 'bold', 'B', 'Bold (Ctrl+B)'), cmd('italic', 'italic', 'I', 'Italic (Ctrl+I)'), cmd('underline', 'underline', 'U', 'Underline (Ctrl+U)'), cmd('strikeThrough', 'strike', 'S', 'Strike through'), ink, line(), cmd('insertUnorderedList', '', icon(BULLETS), 'Bullet points (Ctrl+Shift+8)'), cmd('insertOrderedList', '', icon(NUMBERS), 'Numbered list (Ctrl+Shift+7)'), line(), colourButton('Paper colour', 'paper', PAPERS), colourButton('Border', 'edge', EDGES, true), line());
   } else if (i?.type === 'image') {
     i.edge ??= '#fdfcf8';
     const frame = act('Frame', 'Frame', () => openPop(frame, () => el('div', { class: 'list' }, ...[['none', 'No frame'], ['white', 'Border'], ['polaroid', 'Instant photo']].map(([k, t]) => el('button', { textContent: t, onclick: () => { i2().frame = k; redraw(); commit(); closePop(); } })))));
@@ -713,7 +729,13 @@ addEventListener('keydown', e => {
   const ctrl = e.ctrlKey && !e.altKey, k = e.key.toLowerCase();
   if (k === 'escape') { if (!$('#arrange').hidden) return arrange(false); if (stringing) return string(false); if (popFor) return closePop(); if (panel) return closePanel(); if (editing) return endEdit(); return select(null); }
   if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
-  if (editing) return;
+  if (editing) {
+    const list = ctrl && e.shiftKey && { Digit8: 'insertUnorderedList', Digit7: 'insertOrderedList' }[e.code];
+    if (list) { e.preventDefault(); format(list); }
+    // Tab puts a point under the one above it, and Shift+Tab takes it back.
+    if (k === 'tab' && !ctrl && !e.altKey && getSelection().anchorNode?.parentElement?.closest('.text li')) { e.preventDefault(); format(e.shiftKey ? 'outdent' : 'indent'); }
+    return;
+  }
   if (ctrl && k === 'z') { e.preventDefault(); return e.shiftKey ? step(redo, undo) : step(undo, redo); }
   if (ctrl && k === 'y') { e.preventDefault(); return step(redo, undo); }
   const i = get(sel);

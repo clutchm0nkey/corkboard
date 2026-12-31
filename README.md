@@ -31,7 +31,7 @@ itself. Your board stays on your own PC, with no account, no advertising and no 
 |---|---|
 | 📌 **On your desktop** | Sits behind all your apps. Press Windows+D to see it, or click its icon by the clock |
 | 🖼️ **Pictures** | Drag them in from a folder or a web page, or paste them. Nearly every kind works, from iPhone photos and camera RAW to Photoshop. Move, resize, turn, crop and frame them |
-| 📝 **Sticky notes** | Fonts, sizes and colours, bold, italic, underline and strike through, with coloured paper and borders |
+| 📝 **Sticky notes** | Fonts, sizes and colours, bold, italic, underline and strike through, bullet points and numbered lists, with coloured paper and borders |
 | 🌷 **Decorations** | Pins and clips of every sort, flowers, bows, ribbons, bunting, tape, stickers and 60 emoji. They move with whatever you stick them on |
 | 🧵 **String** | Tie anything to anything, or run it across the bare board. It follows when you move what it's tied to |
 | 🎄 **Lights** | String that glows like an RGB keyboard, twinkling Christmas lights, or soft warm ones |

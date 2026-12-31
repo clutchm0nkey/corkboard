@@ -143,3 +143,4 @@ body.pulling, body.pulling .item { cursor: grabbing; }
 @media (prefers-reduced-motion: reduce) { .chrome { transition: none; } }
 #ctx .which { white-space: nowrap; } .list .kind { width: 60px; margin: 0; flex: none; } .list button:has(.kind) { display: flex; align-items: center; gap: 12px; }
 .kind.plain { padding: 0; box-shadow: none; }
+.note ul, .note ol { margin: 0; padding: 0 0 0 1.2em; } .note li::marker { font-size: var(--mark); color: var(--ink); font-weight: var(--heavy); }

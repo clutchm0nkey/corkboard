@@ -18,6 +18,7 @@ USING IT
   - Pictures: drag them in from a folder or a web page, paste them, or use Picture.
     Nearly every kind works, including iPhone photos, camera RAW and Photoshop files.
   - Notes: double-click the board, or use Note. Click a note to write on it; drag to move it.
+    Its bar has bullet points and numbered lists. In a list, Tab moves a point in, Shift+Tab out.
   - Move the mouse over the board to see its buttons. Click anything to change it.
   - Corners resize. The red dot turns. The edges of a picture crop it.
   - Decorations: pins, flowers, ribbons, stickers and emoji. They move along with whatever you
